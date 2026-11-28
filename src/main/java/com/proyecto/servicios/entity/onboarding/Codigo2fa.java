@@ -11,6 +11,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 /** Código de un solo uso para autorizar un pago. Solo se guarda su hash, nunca el código. */
 @Entity
@@ -18,6 +19,8 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 public class Codigo2fa {
+
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Mexico_City");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -46,6 +49,6 @@ public class Codigo2fa {
 
     @PrePersist
     void alCrear() {
-        fechaCreacion = LocalDateTime.now();
+        fechaCreacion = LocalDateTime.now(ZONA_HORARIA);
     }
 }

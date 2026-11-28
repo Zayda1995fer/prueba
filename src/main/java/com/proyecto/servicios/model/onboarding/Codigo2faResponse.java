@@ -11,7 +11,6 @@ import java.time.LocalDateTime;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class Codigo2faResponse {
 
-    /** Solo se devuelve en modo práctica (app.pagos.2fa.devolver-codigo=true); en producción se enviaría por otro canal. */
     private String codigo;
     private Integer vigenciaMinutos;
     private LocalDateTime fechaExpiracion;

@@ -6,12 +6,15 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Entity
 @Table(name = "cuentas")
 @Getter
 @Setter
 public class Cuenta {
+
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Mexico_City");
 
     public static final String ESTATUS_ACTIVA = "ACTIVA";
     public static final String ESTATUS_INACTIVA = "INACTIVA";
@@ -37,6 +40,6 @@ public class Cuenta {
 
     @PrePersist
     void alCrear() {
-        fechaApertura = LocalDateTime.now();
+        fechaApertura = LocalDateTime.now(ZONA_HORARIA);
     }
 }

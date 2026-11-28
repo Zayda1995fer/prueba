@@ -2,15 +2,6 @@ package com.proyecto.servicios.exception;
 
 import org.springframework.http.HttpStatus;
 
-/**
- * Catálogo único de errores de la aplicación. Cada entrada define, en un
- * solo lugar: el código HTTP, el campo del request al que se refiere (si
- * aplica) y la plantilla del mensaje. Los marcadores %s se rellenan con
- * los argumentos que recibe NegocioException.
- *
- * Para agregar un error nuevo solo se agrega una línea aquí; no se crea
- * una clase de excepción por cada caso.
- */
 public enum CatalogoError {
 
     // ---------------- No encontrado (404) ----------------
@@ -25,15 +16,11 @@ public enum CatalogoError {
     CLIENTE_CON_ACCESO(HttpStatus.CONFLICT, null, "El cliente ya cuenta con credenciales de acceso"),
     INTEGRIDAD_DATOS(HttpStatus.CONFLICT, null, "Los datos enviados ya existen o no cumplen una regla de integridad"),
 
-    // ---------------- Autenticación / sesión (401, 403, 429) ----------------
+    // ---------------- Autenticación / sesión (401, 429) ----------------
     CREDENCIALES_INVALIDAS(HttpStatus.UNAUTHORIZED, null, "Usuario o contraseña incorrectos"),
     ACCESO_INACTIVO(HttpStatus.UNAUTHORIZED, null, "El acceso se encuentra inactivo"),
     TOKEN_INVALIDO(HttpStatus.UNAUTHORIZED, null, "Token de sesión inválido"),
     SESION_EXPIRADA(HttpStatus.UNAUTHORIZED, null, "La sesión expiró por inactividad (límite de %s minutos)"),
-    SESION_REQUERIDA(HttpStatus.UNAUTHORIZED, null,
-            "Se requiere una sesión activa: envía la cabecera Authorization: Bearer <tokenSesion>"),
-    OPERACION_NO_AUTORIZADA(HttpStatus.FORBIDDEN, null,
-            "La sesión activa no está autorizada para operar con los datos indicados"),
     DEMASIADOS_INTENTOS(HttpStatus.TOO_MANY_REQUESTS, null, "Demasiados intentos fallidos. Intenta de nuevo en %s minuto(s)"),
 
     // ---------------- Reglas de negocio de Clientes / Login (400) ----------------
@@ -94,23 +81,23 @@ public enum CatalogoError {
             "Este producto se paga con referencia, no con teléfono"),
     PAGO_NO_ACEPTA_REFERENCIA(HttpStatus.BAD_REQUEST, "referencia",
             "Este producto se paga con teléfono, no con referencia"),
-    MONTO_FUERA_DE_RANGO(HttpStatus.BAD_REQUEST, "monto", "El monto debe estar entre %s y %s para este producto"),
-    MONTO_NO_PERMITIDO(HttpStatus.BAD_REQUEST, "monto",
+    MONTO_FUERA_DE_RANGO(HttpStatus.BAD_REQUEST, Campos.MONTO, "El monto debe estar entre %s y %s para este producto"),
+    MONTO_NO_PERMITIDO(HttpStatus.BAD_REQUEST, Campos.MONTO,
             "El monto indicado no es válido para este producto. Montos permitidos: %s"),
     CUENTA_NO_PERTENECE_AL_CLIENTE(HttpStatus.BAD_REQUEST, "numeroCuenta",
             "La cuenta indicada no pertenece al cliente"),
     PAGO_CLIENTE_INACTIVO(HttpStatus.CONFLICT, null, "El cliente o la cuenta no están activos para realizar pagos"),
-    SALDO_INSUFICIENTE(HttpStatus.UNPROCESSABLE_ENTITY, "monto", "El saldo disponible no es suficiente para el pago"),
+    SALDO_INSUFICIENTE(HttpStatus.UNPROCESSABLE_ENTITY, Campos.MONTO, "El saldo disponible no es suficiente para el pago"),
     PAGO_DUPLICADO(HttpStatus.CONFLICT, null,
             "Ya existe un pago igual en proceso o realizado hace unos instantes. Espera unos minutos antes de repetirlo"),
     IDEMPOTENCIA_CONFLICTO(HttpStatus.CONFLICT, "idSolicitud",
             "El id de solicitud ya se usó con datos distintos. Genera uno nuevo para un pago diferente"),
-    DOBLE_FACTOR_INVALIDO(HttpStatus.UNAUTHORIZED, "codigo2fa", "El código de verificación es incorrecto"),
-    DOBLE_FACTOR_NO_SOLICITADO(HttpStatus.UNAUTHORIZED, "codigo2fa",
+    DOBLE_FACTOR_INVALIDO(HttpStatus.UNAUTHORIZED, Campos.CODIGO_2FA, "El código de verificación es incorrecto"),
+    DOBLE_FACTOR_NO_SOLICITADO(HttpStatus.UNAUTHORIZED, Campos.CODIGO_2FA,
             "No hay un código de verificación vigente. Solicita uno nuevo"),
-    DOBLE_FACTOR_EXPIRADO(HttpStatus.UNAUTHORIZED, "codigo2fa",
+    DOBLE_FACTOR_EXPIRADO(HttpStatus.UNAUTHORIZED, Campos.CODIGO_2FA,
             "El código de verificación expiró. Solicita uno nuevo"),
-    DOBLE_FACTOR_BLOQUEADO(HttpStatus.TOO_MANY_REQUESTS, "codigo2fa",
+    DOBLE_FACTOR_BLOQUEADO(HttpStatus.TOO_MANY_REQUESTS, Campos.CODIGO_2FA,
             "Se superó el número de intentos del código. Solicita uno nuevo"),
     PAGO_RECHAZADO(HttpStatus.UNPROCESSABLE_ENTITY, null,
             "El proveedor no aceptó el pago (código %s). No se realizó ningún cargo a tu cuenta"),
@@ -159,5 +146,14 @@ public enum CatalogoError {
     /** Mensaje con los marcadores %s sustituidos por los argumentos. */
     public String mensaje(Object... argumentos) {
         return argumentos == null || argumentos.length == 0 ? plantilla : String.format(plantilla, argumentos);
+    }
+
+    /** Nombres de campo repetidos en el catálogo (evita duplicar literales). */
+    private static final class Campos {
+        static final String MONTO = "monto";
+        static final String CODIGO_2FA = "codigo2fa";
+
+        private Campos() {
+        }
     }
 }

@@ -7,6 +7,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 
 @Entity
@@ -14,6 +15,8 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 public class Cliente {
+
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Mexico_City");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -83,12 +86,12 @@ public class Cliente {
 
     @PrePersist
     void alCrear() {
-        fechaCreacion = LocalDateTime.now();
-        fechaActualizacion = LocalDateTime.now();
+        fechaCreacion = LocalDateTime.now(ZONA_HORARIA);
+        fechaActualizacion = LocalDateTime.now(ZONA_HORARIA);
     }
 
     @PreUpdate
     void alActualizar() {
-        fechaActualizacion = LocalDateTime.now();
+        fechaActualizacion = LocalDateTime.now(ZONA_HORARIA);
     }
 }

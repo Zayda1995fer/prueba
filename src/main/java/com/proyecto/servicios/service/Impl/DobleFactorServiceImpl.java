@@ -23,12 +23,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Slf4j
 @Service
 public class DobleFactorServiceImpl implements DobleFactorService {
 
     private static final String TM = "sfTransactionManager";
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Mexico_City");
 
     private final Codigo2faRepository codigoRepository;
     private final CuentaRepository cuentaRepository;
@@ -79,7 +81,7 @@ public class DobleFactorServiceImpl implements DobleFactorService {
         nuevo.setClienteId(cliente.getId());
         nuevo.setCuentaId(cuenta.getId());
         nuevo.setCodigoHash(cifradoService.hashParaBusqueda(codigo));
-        nuevo.setFechaExpiracion(LocalDateTime.now().plusMinutes(vigenciaMinutos));
+        nuevo.setFechaExpiracion(LocalDateTime.now(ZONA_HORARIA).plusMinutes(vigenciaMinutos));
         nuevo.setIntentos(0);
         nuevo.setUsado(false);
         codigoRepository.save(nuevo);
@@ -106,7 +108,7 @@ public class DobleFactorServiceImpl implements DobleFactorService {
                 .findFirstByClienteIdAndCuentaIdAndUsadoFalseOrderByFechaCreacionDesc(clienteId, cuentaId)
                 .orElseThrow(() -> new NegocioException(CatalogoError.DOBLE_FACTOR_NO_SOLICITADO));
 
-        if (vigente.getFechaExpiracion().isBefore(LocalDateTime.now())) {
+        if (vigente.getFechaExpiracion().isBefore(LocalDateTime.now(ZONA_HORARIA))) {
             vigente.setUsado(true);
             codigoRepository.save(vigente);
             throw new NegocioException(CatalogoError.DOBLE_FACTOR_EXPIRADO);

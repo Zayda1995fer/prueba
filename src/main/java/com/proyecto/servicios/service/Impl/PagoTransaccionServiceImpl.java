@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
@@ -38,6 +39,7 @@ import java.util.UUID;
 public class PagoTransaccionServiceImpl implements PagoTransaccionService {
 
     private static final String TM = "sfTransactionManager";
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Mexico_City");
 
     private final ClienteRepository clienteRepository;
     private final CuentaRepository cuentaRepository;
@@ -108,7 +110,7 @@ public class PagoTransaccionServiceImpl implements PagoTransaccionService {
         long similares = pagoRepository.contarSimilares(cuenta.getId(), producto.getIdProducto(), destino, monto,
                 List.of(Pago.ESTATUS_PENDIENTE, Pago.ESTATUS_POR_CONCILIAR, Pago.ESTATUS_REVISION_MANUAL,
                         Pago.ESTATUS_EXITOSO),
-                LocalDateTime.now().minusSeconds(ventanaDuplicadosSegundos));
+                LocalDateTime.now(ZONA_HORARIA).minusSeconds(ventanaDuplicadosSegundos));
         if (similares > 0) {
             throw new NegocioException(CatalogoError.PAGO_DUPLICADO);
         }
@@ -215,7 +217,7 @@ public class PagoTransaccionServiceImpl implements PagoTransaccionService {
                 notificacionService.notificarPago(cliente.getCorreoElectronico(), cliente.getNombre(),
                         cuenta.getNumeroCuenta(), producto.getNombre(), pago.getMonto(), cuenta.getSaldo(),
                         pago.getFolioTransaccion(),
-                        pago.getFechaCreacion() != null ? pago.getFechaCreacion() : LocalDateTime.now());
+                        pago.getFechaCreacion() != null ? pago.getFechaCreacion() : LocalDateTime.now(ZONA_HORARIA));
             } catch (Exception e) {
                 log.error("No fue posible preparar el aviso del pago={} ({})", pago.getId(), e.getClass().getSimpleName());
             }

@@ -2,7 +2,7 @@ plugins {
     id 'jacoco'
     id 'io.spring.dependency-management' version '1.1.0'
     id 'org.springframework.boot' version '3.3.6'//Versión de componentes de spring boot
-    id 'org.sonarqube' version '4.0.0.2929'
+    id 'org.sonarqube' version '5.1.0.4882'
     id "org.owasp.dependencycheck" version "8.1.2"
     id 'com.github.ben-manes.versions' version '0.46.0'
     id 'java'
@@ -100,6 +100,8 @@ configurations.all {
 
 test {
     useJUnitPlatform()
+    // Al terminar las pruebas se genera el reporte de cobertura que lee Sonar
+    finalizedBy jacocoTestReport
 }
 
 springBoot {
@@ -107,16 +109,28 @@ springBoot {
     }
 }
 
-sonarqube {
+// ---------------------------------------------------------------------
+// SonarQube Cloud (https://sonarcloud.io)
+// El token NO va aquí: se toma de la variable de entorno SONAR_TOKEN.
+//   PowerShell:  $env:SONAR_TOKEN="tu_token"
+//   Ejecutar:    ./gradlew clean test sonar
+// ---------------------------------------------------------------------
+sonar {
     properties {
+        property "sonar.host.url", "https://sonarcloud.io"
+        property "sonar.organization", "zayda1995fer"          // organización en SonarQube Cloud (en minúsculas)
+        property "sonar.projectKey", "Zayda1995fer_prueba"     // la clave exacta la muestra Sonar al importar el repo
+        property "sonar.projectName", "prueba"
+        property "sonar.coverage.jacoco.xmlReportPaths", "build/reports/jacoco/test/jacocoTestReport.xml"
         property "sonar.exclusions", "**/App.java,**/model/**,**/entity/**,**/enums/**,**/config/**,**/controller/**,**/service/configuracion/**"
     }
 }
+
 jacocoTestReport {
+    dependsOn test
     reports {
-        reports {
-            xml.required=true
-        }
+        xml.required = true
+        html.required = true
     }
 }
 

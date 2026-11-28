@@ -1,7 +1,6 @@
 package com.proyecto.servicios.service.Impl;
 
 import com.proyecto.servicios.entity.onboarding.Pago;
-import com.proyecto.servicios.entity.onboarding.ProductoPago;
 import com.proyecto.servicios.model.gestopago.ResultadoGestoPago;
 import com.proyecto.servicios.repositorys.onboarding.PagoRepository;
 import com.proyecto.servicios.service.ConciliacionService;
@@ -14,11 +13,14 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 @Slf4j
 @Service
 public class ConciliacionServiceImpl implements ConciliacionService {
+
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Mexico_City");
 
     private final PagoRepository pagoRepository;
     private final GestoPagoGateway gateway;
@@ -56,7 +58,7 @@ public class ConciliacionServiceImpl implements ConciliacionService {
     public int conciliarPendientes() {
         List<Pago> pendientes = pagoRepository.buscarPorConciliar(
                 List.of(Pago.ESTATUS_PENDIENTE, Pago.ESTATUS_POR_CONCILIAR),
-                LocalDateTime.now().minusSeconds(esperaSegundos), maxIntentos, PageRequest.of(0, tamanoLote));
+                LocalDateTime.now(ZONA_HORARIA).minusSeconds(esperaSegundos), maxIntentos, PageRequest.of(0, tamanoLote));
 
         for (Pago pago : pendientes) {
             try {

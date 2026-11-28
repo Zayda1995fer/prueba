@@ -25,7 +25,7 @@ public class PagoRequest {
     private String idSolicitud;
 
     @NotNull(message = "El número de cuenta es obligatorio")
-    @Pattern(regexp = "^[0-9]{10}$", message = "El número de cuenta debe tener exactamente 10 dígitos")
+    @Pattern(regexp = "^\\d{10}$", message = "El número de cuenta debe tener exactamente 10 dígitos")
     private String numeroCuenta;
 
     @NotNull(message = "El id del cliente es obligatorio")
@@ -53,6 +53,6 @@ public class PagoRequest {
     private String referencia;
 
     @NotNull(message = "El código de verificación (2FA) es obligatorio")
-    @Pattern(regexp = "^[0-9]{6}$", message = "El código de verificación debe tener 6 dígitos")
+    @Pattern(regexp = "^\\d{6}$", message = "El código de verificación debe tener 6 dígitos")
     private String codigo2fa;
 }

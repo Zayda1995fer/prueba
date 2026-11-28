@@ -30,7 +30,7 @@ public class ClienteResponse {
     private String curp;
     private String rfc;
     private String sexo;
-    // Arreglo con un objeto { "id": ..., "nombre": ... }
+    // Arreglo con un objeto de nacionalidad (id y nombre)
     private List<NacionalidadResponse> nacionalidad;
     private String estadoCivil;
     private String correoElectronico;

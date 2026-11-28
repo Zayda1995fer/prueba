@@ -13,17 +13,16 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
-/**
- * Un pago a GestoPago. El saldo se descuenta al crearlo (PENDIENTE) y solo
- * se devuelve si el proveedor confirma que NO lo aplicó. Si no se sabe qué
- * pasó (timeout, error 5xx) queda POR_CONCILIAR con el saldo retenido.
- */
+
 @Entity
 @Table(name = "pagos")
 @Getter
 @Setter
 public class Pago {
+
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Mexico_City");
 
     public static final String ESTATUS_PENDIENTE = "PENDIENTE";
     public static final String ESTATUS_EXITOSO = "EXITOSO";
@@ -87,13 +86,13 @@ public class Pago {
 
     @PrePersist
     void alCrear() {
-        fechaCreacion = LocalDateTime.now();
+        fechaCreacion = LocalDateTime.now(ZONA_HORARIA);
         fechaActualizacion = fechaCreacion;
     }
 
     @PreUpdate
     void alActualizar() {
-        fechaActualizacion = LocalDateTime.now();
+        fechaActualizacion = LocalDateTime.now(ZONA_HORARIA);
     }
 
     /** true mientras el resultado final con el proveedor no se conoce. */

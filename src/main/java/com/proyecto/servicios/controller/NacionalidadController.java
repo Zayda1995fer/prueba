@@ -10,11 +10,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * Catálogo de nacionalidades permitidas (usado al capturar un cliente en
- * /clientes, campo nacionalidadId). Solo lectura: el catálogo se carga
- * una sola vez desde la migración V3__create_catalogo_nacionalidades.sql.
- */
 @RestController
 @RequestMapping(value = "/nacionalidades", produces = MediaType.APPLICATION_JSON_VALUE)
 public class NacionalidadController {

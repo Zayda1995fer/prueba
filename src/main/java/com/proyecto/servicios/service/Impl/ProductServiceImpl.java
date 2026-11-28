@@ -2,6 +2,8 @@ package com.proyecto.servicios.service.Impl;
 
 import com.proyecto.servicios.client.GestoPagoProductClient;
 import com.proyecto.servicios.entity.gestopago.GestoPagoToken;
+import com.proyecto.servicios.exception.CatalogoError;
+import com.proyecto.servicios.exception.NegocioException;
 import com.proyecto.servicios.model.gestopago.GestoPagoProductDTO;
 import com.proyecto.servicios.model.gestopago.GestoPagoProductListResponse;
 import com.proyecto.servicios.service.GestoPagoTokenService;
@@ -28,11 +30,11 @@ public class ProductServiceImpl implements ProductService {
 
     // Estos dos datos identifican nuestra cuenta ante GestoPago.
     // Vienen del archivo application.properties, no están escritos aquí.
-    @Value("${gestopago.auth.id-distribuidor:0}")
-    private Integer idDistribuidor = 0;
+    @Value("${gestopago.auth.id-distribuidor}")
+    private Integer idDistribuidor;
 
-    @Value("${gestopago.auth.codigo-dispositivo:}")
-    private String codigoDispositivo = "";
+    @Value("${gestopago.auth.codigo-dispositivo}")
+    private String codigoDispositivo;
 
     public ProductServiceImpl(GestoPagoProductClient productClient, GestoPagoTokenService tokenService) {
         this.productClient = productClient;
@@ -46,15 +48,12 @@ public class ProductServiceImpl implements ProductService {
         log.info("Iniciando consulta del catálogo de productos");
 
         // 2) Buscamos el token que ya tenemos guardado (no lo escribimos a mano en ningún lado)
-        Integer idDistribuidorActual = idDistribuidor != null ? idDistribuidor : 0;
-        String codigoDispositivoActual = codigoDispositivo != null ? codigoDispositivo : "";
-
         Optional<GestoPagoToken> tokenGuardado =
-                tokenService.obtenerTokenActivo(idDistribuidorActual, codigoDispositivoActual);
+                tokenService.obtenerTokenActivo(idDistribuidor, codigoDispositivo);
 
         if (tokenGuardado.isEmpty()) {
             log.error("No hay un token disponible para consultar productos");
-            throw new RuntimeException("No fue posible autenticarse: no hay un token disponible");
+            throw new NegocioException(CatalogoError.PRODUCTOS_SIN_TOKEN);
         }
 
         // Armamos el encabezado de autorización que pide el servicio externo
@@ -72,22 +71,22 @@ public class ProductServiceImpl implements ProductService {
         } catch (FeignException.Unauthorized e) {
             // El servicio externo no aceptó nuestro token
             log.error("El servicio de productos rechazó nuestras credenciales");
-            throw new RuntimeException("No fue posible autenticarse con el servicio de productos");
+            throw new NegocioException(CatalogoError.PRODUCTOS_CREDENCIALES_RECHAZADAS);
 
         } catch (RetryableException e) {
             // El servicio externo tardó demasiado en contestar
             log.error("El servicio de productos no respondió a tiempo");
-            throw new RuntimeException("El servicio de productos tardó demasiado en responder");
+            throw new NegocioException(CatalogoError.PRODUCTOS_TIMEOUT);
 
         } catch (FeignException e) {
             // El servicio contestó, pero con un error (por ejemplo, 500)
             log.error("El servicio de productos respondió con un error, código: {}", e.status());
-            throw new RuntimeException("El servicio de productos respondió con un error");
+            throw new NegocioException(CatalogoError.PRODUCTOS_ERROR_PROVEEDOR);
 
         } catch (Exception e) {
             // Cualquier otro problema inesperado al comunicarnos
             log.error("Ocurrió un problema inesperado al consultar productos");
-            throw new RuntimeException("No fue posible comunicarse con el servicio de productos");
+            throw new NegocioException(CatalogoError.PRODUCTOS_NO_DISPONIBLE);
         }
     }
 }

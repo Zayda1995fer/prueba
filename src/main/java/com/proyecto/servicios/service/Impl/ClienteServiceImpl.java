@@ -31,14 +31,17 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 
 @Service
 @Slf4j
 public class ClienteServiceImpl implements ClienteService {
 
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Mexico_City");
     private static final int EDAD_MINIMA = 18;
     private static final int EDAD_MAXIMA = ReglasValidacion.EDAD_MAXIMA;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -144,44 +147,29 @@ public class ClienteServiceImpl implements ClienteService {
     private Specification<Cliente> construirFiltro(ClienteConsultaRequest c, Integer clienteIdDeLaCuenta) {
         return (root, query, cb) -> {
             List<Predicate> condiciones = new ArrayList<>();
-            if (c.getId() != null) {
-                condiciones.add(cb.equal(root.get("id"), c.getId()));
-            }
-            if (clienteIdDeLaCuenta != null) {
-                condiciones.add(cb.equal(root.get("id"), clienteIdDeLaCuenta));
-            }
-            if (c.getNombre() != null) {
-                condiciones.add(contiene(cb, root.get("nombre"), c.getNombre()));
-            }
-            if (c.getApellidoPaterno() != null) {
-                condiciones.add(contiene(cb, root.get("apellidoPaterno"), c.getApellidoPaterno()));
-            }
-            if (c.getApellidoMaterno() != null) {
-                condiciones.add(contiene(cb, root.get("apellidoMaterno"), c.getApellidoMaterno()));
-            }
-            if (c.getCurp() != null) {
-                condiciones.add(cb.equal(root.get("curp"), c.getCurp()));
-            }
-            if (c.getRfc() != null) {
-                condiciones.add(cb.equal(root.get("rfc"), c.getRfc()));
-            }
-            if (c.getCorreoElectronico() != null) {
-                condiciones.add(cb.equal(root.get("correoElectronico"), c.getCorreoElectronico()));
-            }
-            if (c.getActivo() != null) {
-                condiciones.add(cb.equal(root.get("activo"), c.getActivo()));
-            }
-            if (c.getFechaCreacionDesde() != null) {
-                condiciones.add(cb.greaterThanOrEqualTo(root.<LocalDateTime>get("fechaCreacion"),
-                        c.getFechaCreacionDesde().atStartOfDay()));
-            }
-            if (c.getFechaCreacionHasta() != null) {
-                // Incluye todo el día "hasta": menor al inicio del día siguiente
-                condiciones.add(cb.lessThan(root.<LocalDateTime>get("fechaCreacion"),
-                        c.getFechaCreacionHasta().plusDays(1).atStartOfDay()));
-            }
+            agregarSi(condiciones, c.getId(), valor -> cb.equal(root.get("id"), valor));
+            agregarSi(condiciones, clienteIdDeLaCuenta, valor -> cb.equal(root.get("id"), valor));
+            agregarSi(condiciones, c.getNombre(), valor -> contiene(cb, root.get("nombre"), valor));
+            agregarSi(condiciones, c.getApellidoPaterno(), valor -> contiene(cb, root.get("apellidoPaterno"), valor));
+            agregarSi(condiciones, c.getApellidoMaterno(), valor -> contiene(cb, root.get("apellidoMaterno"), valor));
+            agregarSi(condiciones, c.getCurp(), valor -> cb.equal(root.get("curp"), valor));
+            agregarSi(condiciones, c.getRfc(), valor -> cb.equal(root.get("rfc"), valor));
+            agregarSi(condiciones, c.getCorreoElectronico(), valor -> cb.equal(root.get("correoElectronico"), valor));
+            agregarSi(condiciones, c.getActivo(), valor -> cb.equal(root.get("activo"), valor));
+            agregarSi(condiciones, c.getFechaCreacionDesde(), valor ->
+                    cb.greaterThanOrEqualTo(root.<LocalDateTime>get("fechaCreacion"), valor.atStartOfDay()));
+            // Incluye el día completo de "hasta": menor al inicio del día siguiente
+            agregarSi(condiciones, c.getFechaCreacionHasta(), valor ->
+                    cb.lessThan(root.<LocalDateTime>get("fechaCreacion"), valor.plusDays(1).atStartOfDay()));
             return cb.and(condiciones.toArray(new Predicate[0]));
         };
+    }
+
+    // Agrega la condición solo si el criterio vino en el request
+    private <T> void agregarSi(List<Predicate> condiciones, T valor, Function<T, Predicate> condicion) {
+        if (valor != null) {
+            condiciones.add(condicion.apply(valor));
+        }
     }
 
     private Predicate contiene(CriteriaBuilder cb, Expression<String> campo, String texto) {
@@ -241,7 +229,7 @@ public class ClienteServiceImpl implements ClienteService {
         Cuenta cuenta = cuentaRepository.findByClienteId(id).orElse(null);
         // Regla de negocio: "Solo los clientes activos podrán tener cuentas activas"
         if (request.getActivo() != null && cuenta != null) {
-            cuenta.setEstatus(request.getActivo() ? Cuenta.ESTATUS_ACTIVA : Cuenta.ESTATUS_INACTIVA);
+            cuenta.setEstatus(Boolean.TRUE.equals(request.getActivo()) ? Cuenta.ESTATUS_ACTIVA : Cuenta.ESTATUS_INACTIVA);
             cuenta = cuentaRepository.save(cuenta);
         }
         return mapearResponse(cliente, domicilio, cuenta, true);
@@ -253,7 +241,7 @@ public class ClienteServiceImpl implements ClienteService {
     // ------------------------------------------------------------------
 
     private void validarEdad(LocalDate fechaNacimiento) {
-        int edad = Period.between(fechaNacimiento, LocalDate.now()).getYears();
+        int edad = Period.between(fechaNacimiento, LocalDate.now(ZONA_HORARIA)).getYears();
         if (edad < EDAD_MINIMA) {
             throw new NegocioException(CatalogoError.CLIENTE_MENOR_DE_EDAD);
         }

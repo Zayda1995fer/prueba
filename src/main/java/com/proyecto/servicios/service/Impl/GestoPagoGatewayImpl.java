@@ -26,19 +26,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
-/**
- * Reglas para interpretar al proveedor (ver ResultadoGestoPago):
- *  - Éxito solo si el código de respuesta es el de éxito configurado.
- *  - Rechazo (se devuelve el saldo) solo cuando el proveedor lo dice de forma definitiva:
- *    código de error en una respuesta 2xx, o un 4xx que indica que ni siquiera la procesó.
- *  - Todo lo demás (timeout, corte de red, 5xx, 408, 409, respuesta ilegible) es
- *    INDETERMINADO: puede que el proveedor sí haya aplicado el pago.
- * El token Bearer se toma del almacén (se renueva con GestoPagoTokenService) y NUNCA se registra en logs.
- */
+
 @Slf4j
 @Service
 public class GestoPagoGatewayImpl implements GestoPagoGateway {
 
+    private static final String CODIGO_SIN_TOKEN = "SIN_TOKEN";
+    private static final String PREFIJO_HTTP = "HTTP_";
     private static final DateTimeFormatter HORA_LOCAL = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     private final GestoPagoTxClient client;
@@ -123,8 +117,8 @@ public class GestoPagoGatewayImpl implements GestoPagoGateway {
         if (token.isEmpty()) {
             // No salió nada hacia el proveedor: es seguro devolver el saldo
             log.error("Sin token de GestoPago, no se pudo atender el pago={}", pago.getId());
-            return esConsulta ? ResultadoGestoPago.indeterminado("SIN_TOKEN")
-                    : ResultadoGestoPago.rechazado("SIN_TOKEN", CatalogoError.GESTOPAGO_SIN_TOKEN);
+            return esConsulta ? ResultadoGestoPago.indeterminado(CODIGO_SIN_TOKEN)
+                    : ResultadoGestoPago.rechazado(CODIGO_SIN_TOKEN, CatalogoError.GESTOPAGO_SIN_TOKEN);
         }
         try {
             return interprete.apply(llamada.apply("Bearer " + token.get()));
@@ -145,15 +139,15 @@ public class GestoPagoGatewayImpl implements GestoPagoGateway {
                                                        boolean esConsulta) {
         Optional<String> token = obtenerToken(true);
         if (token.isEmpty()) {
-            return esConsulta ? ResultadoGestoPago.indeterminado("SIN_TOKEN")
-                    : ResultadoGestoPago.rechazado("SIN_TOKEN", CatalogoError.GESTOPAGO_SIN_TOKEN);
+            return esConsulta ? ResultadoGestoPago.indeterminado(CODIGO_SIN_TOKEN)
+                    : ResultadoGestoPago.rechazado(CODIGO_SIN_TOKEN, CatalogoError.GESTOPAGO_SIN_TOKEN);
         }
         try {
             return interprete.apply(llamada.apply("Bearer " + token.get()));
         } catch (FeignException.Unauthorized | FeignException.Forbidden e) {
             log.error("GestoPago siguió rechazando el token, pago={}", pago.getId());
-            return esConsulta ? ResultadoGestoPago.indeterminado("HTTP_" + e.status())
-                    : ResultadoGestoPago.rechazado("HTTP_" + e.status(), CatalogoError.GESTOPAGO_SIN_TOKEN);
+            return esConsulta ? ResultadoGestoPago.indeterminado(PREFIJO_HTTP + e.status())
+                    : ResultadoGestoPago.rechazado(PREFIJO_HTTP + e.status(), CatalogoError.GESTOPAGO_SIN_TOKEN);
         } catch (FeignException e) {
             return clasificar(pago, e, esConsulta);
         } catch (RuntimeException e) {
@@ -168,7 +162,7 @@ public class GestoPagoGatewayImpl implements GestoPagoGateway {
      */
     private ResultadoGestoPago clasificar(Pago pago, FeignException e, boolean esConsulta) {
         int status = e.status();
-        String codigo = status > 0 ? "HTTP_" + status : "SIN_RESPUESTA";
+        String codigo = status > 0 ? PREFIJO_HTTP + status : "SIN_RESPUESTA";
         if (esConsulta) {
             log.error("La consulta del pago={} no fue concluyente, estado={}", pago.getId(), codigo);
             return ResultadoGestoPago.indeterminado(codigo);

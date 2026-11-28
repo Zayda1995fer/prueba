@@ -38,23 +38,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Un solo lugar que traduce cada excepción a una respuesta HTTP con el
- * mismo formato (ErrorRespuesta). Así ningún controller necesita
- * try/catch y nunca se filtra una traza de error ni un mensaje técnico
- * de la base de datos al cliente.
- *
- * Códigos: 400 datos inválidos · 401 credenciales/sesión · 404 no existe ·
- * 409 duplicado/conflicto · 415 Content-Type incorrecto · 429 demasiados
- * intentos · 500 error interno inesperado.
- *
- * Los errores de validación regresan UN campo a la vez (el primero según
- * el orden en que están declarados en el request), con su nombre, para
- * mostrarlo junto al campo; al corregirlo aparece el siguiente.
- */
+
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+
+    private static final String VALOR_DE = "El valor de ";
 
     // ------------------------------------------------------------------
     // Reglas de negocio (duplicados, no encontrado, credenciales, ...)
@@ -91,21 +80,35 @@ public class GlobalExceptionHandler {
         int indiceParametro = 0;
         for (ParameterValidationResult resultado : ex.getAllValidationResults()) {
             if (resultado instanceof ParameterErrors errores) {
-                Class<?> tipo = errores.getArgument() == null ? null : errores.getArgument().getClass();
-                for (FieldError error : errores.getFieldErrors()) {
-                    hallazgos.add(new Hallazgo(error.getField(), error.getDefaultMessage(),
-                            posicion(tipo, error.getField())));
-                }
+                hallazgos.addAll(hallazgosDeObjeto(errores));
             } else {
-                String nombre = resultado.getMethodParameter().getParameterName();
-                for (MessageSourceResolvable error : resultado.getResolvableErrors()) {
-                    hallazgos.add(new Hallazgo(nombre == null ? "parametro" : nombre, error.getDefaultMessage(),
-                            List.of(-1, indiceParametro)));
-                }
+                hallazgos.addAll(hallazgosDeParametro(resultado, indiceParametro));
             }
             indiceParametro++;
         }
         return respuestaValidacion(hallazgos);
+    }
+
+    // Errores de campos de un objeto validado (@Valid sobre el body)
+    private List<Hallazgo> hallazgosDeObjeto(ParameterErrors errores) {
+        Class<?> tipo = errores.getArgument() == null ? null : errores.getArgument().getClass();
+        List<Hallazgo> hallazgos = new ArrayList<>();
+        for (FieldError error : errores.getFieldErrors()) {
+            hallazgos.add(new Hallazgo(error.getField(), error.getDefaultMessage(),
+                    posicion(tipo, error.getField())));
+        }
+        return hallazgos;
+    }
+
+    // Errores de un @PathVariable / @RequestParam suelto
+    private List<Hallazgo> hallazgosDeParametro(ParameterValidationResult resultado, int indiceParametro) {
+        String nombre = resultado.getMethodParameter().getParameterName();
+        List<Hallazgo> hallazgos = new ArrayList<>();
+        for (MessageSourceResolvable error : resultado.getResolvableErrors()) {
+            hallazgos.add(new Hallazgo(nombre == null ? "parametro" : nombre, error.getDefaultMessage(),
+                    List.of(-1, indiceParametro)));
+        }
+        return hallazgos;
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -315,31 +318,40 @@ public class GlobalExceptionHandler {
         }
         Class<?> destino = ex instanceof MismatchedInputException mismatched ? mismatched.getTargetType() : null;
         if (destino == null) {
-            return "El valor de " + nombre + " no tiene un formato válido";
+            return VALOR_DE + nombre + " no tiene un formato válido";
         }
-        // Propiedades que son objetos o arreglos (domicilio, nacionalidad)
+        String estructura = mensajeDeEstructura(destino, nombre);
+        return estructura != null ? estructura : mensajeDeValor(destino, nombre);
+    }
+
+    // Propiedades que son objetos o arreglos (domicilio, nacionalidad); null si no aplica
+    private String mensajeDeEstructura(Class<?> destino, String nombre) {
         if (java.util.Collection.class.isAssignableFrom(destino) || destino.isArray()) {
             return "El objeto " + nombre + " debe enviarse como un arreglo de objetos, por ejemplo [{\"id\": 1, \"nombre\": \"Mexicana\"}]";
         }
         if (!destino.isPrimitive() && !destino.getName().startsWith("java.") && !destino.isEnum()) {
             return "El objeto " + nombre + " debe enviarse como un objeto JSON con sus propiedades entre llaves { }";
         }
+        return null;
+    }
+
+    private String mensajeDeValor(Class<?> destino, String nombre) {
         if (destino == LocalDate.class) {
-            return "El valor de " + nombre + " debe ser una fecha real con formato AAAA-MM-DD";
+            return VALOR_DE + nombre + " debe ser una fecha real con formato AAAA-MM-DD";
         }
         if (destino == BigDecimal.class || destino == Double.class || destino == double.class) {
-            return "El valor de " + nombre + " debe ser un número válido, sin letras ni símbolos (usa punto para decimales)";
+            return VALOR_DE + nombre + " debe ser un número válido, sin letras ni símbolos (usa punto para decimales)";
         }
         if (Number.class.isAssignableFrom(destino) || destino == int.class || destino == long.class) {
-            return "El valor de " + nombre + " debe ser un número entero válido, sin letras ni símbolos";
+            return VALOR_DE + nombre + " debe ser un número entero válido, sin letras ni símbolos";
         }
         if (destino == Boolean.class || destino == boolean.class) {
-            return "El valor de " + nombre + " debe ser true o false (sin comillas)";
+            return VALOR_DE + nombre + " debe ser true o false (sin comillas)";
         }
         if (destino == String.class) {
-            return "El valor de " + nombre + " debe ser un texto";
+            return VALOR_DE + nombre + " debe ser un texto";
         }
-        return "El valor de " + nombre + " no tiene un formato válido";
+        return VALOR_DE + nombre + " no tiene un formato válido";
     }
 
     // Posición del campo dentro de la clase (y de sus clases anidadas,
@@ -349,28 +361,33 @@ public class GlobalExceptionHandler {
         Class<?> actual = tipo;
         for (String segmento : ruta.split("\\.")) {
             String nombre = segmento.replaceAll("\\[.*]", "");
-            int indice = Integer.MAX_VALUE;
-            Class<?> siguiente = null;
-            if (actual != null) {
-                Field[] campos = actual.getDeclaredFields();
-                for (int i = 0; i < campos.length; i++) {
-                    if (campos[i].getName().equals(nombre)) {
-                        indice = i;
-                        siguiente = campos[i].getType();
-                        if (List.class.isAssignableFrom(siguiente)
-                                && campos[i].getGenericType() instanceof java.lang.reflect.ParameterizedType pt
-                                && pt.getActualTypeArguments().length == 1
-                                && pt.getActualTypeArguments()[0] instanceof Class<?> elemento) {
-                            siguiente = elemento;   // List<NacionalidadRequest> -> NacionalidadRequest
-                        }
-                        break;
-                    }
-                }
-            }
-            posiciones.add(indice);
-            actual = siguiente;
+            Field[] campos = actual == null ? new Field[0] : actual.getDeclaredFields();
+            int indice = indiceDeCampo(campos, nombre);
+            posiciones.add(indice < 0 ? Integer.MAX_VALUE : indice);
+            actual = indice < 0 ? null : tipoDelCampo(campos[indice]);
         }
         return posiciones;
+    }
+
+    private int indiceDeCampo(Field[] campos, String nombre) {
+        for (int i = 0; i < campos.length; i++) {
+            if (campos[i].getName().equals(nombre)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // List<NacionalidadRequest> -> NacionalidadRequest; cualquier otro tipo se queda igual
+    private Class<?> tipoDelCampo(Field campo) {
+        Class<?> tipo = campo.getType();
+        if (List.class.isAssignableFrom(tipo)
+                && campo.getGenericType() instanceof java.lang.reflect.ParameterizedType pt
+                && pt.getActualTypeArguments().length == 1
+                && pt.getActualTypeArguments()[0] instanceof Class<?> elemento) {
+            return elemento;
+        }
+        return tipo;
     }
 
     private static int compararPosiciones(List<Integer> a, List<Integer> b) {

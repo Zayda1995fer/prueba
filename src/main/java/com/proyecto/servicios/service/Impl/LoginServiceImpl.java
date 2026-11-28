@@ -21,6 +21,8 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
@@ -36,6 +38,7 @@ public class LoginServiceImpl implements LoginService {
 
     // Máximo de intentos fallidos seguidos por usuario y tiempo de bloqueo
     private static final int MAX_INTENTOS_FALLIDOS = 5;
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Mexico_City");
     private static final Duration DURACION_BLOQUEO = Duration.ofMinutes(15);
 
     private final LimitadorIntentosLogin limitadorIntentos =
@@ -135,7 +138,7 @@ public class LoginServiceImpl implements LoginService {
         String tokenPlano = UUID.randomUUID().toString();
         datosBiometricos.setTokenSesionCifrado(cifradoService.cifrar(tokenPlano));
         datosBiometricos.setTokenSesionHash(cifradoService.hashParaBusqueda(tokenPlano));
-        datosBiometricos.setUltimaActividad(LocalDateTime.now());
+        datosBiometricos.setUltimaActividad(LocalDateTime.now(ZONA_HORARIA));
         datosBiometricosLoginRepository.save(datosBiometricos);
 
         log.info("Autenticación finalizada correctamente, usuario={}", request.getUsuario());
@@ -153,8 +156,9 @@ public class LoginServiceImpl implements LoginService {
         DatosBiometricosLogin datosBiometricos = datosBiometricosLoginRepository.findByTokenSesionHash(hashRecibido)
                 .orElseThrow(() -> new NegocioException(CatalogoError.TOKEN_INVALIDO));
 
+        ZonedDateTime ultimaActividad = datosBiometricos.getUltimaActividad().atZone(ZONA_HORARIA);
         long minutosSinActividad = ChronoUnit.MINUTES.between(
-                datosBiometricos.getUltimaActividad(), LocalDateTime.now());
+                ultimaActividad, ZonedDateTime.now(ZONA_HORARIA));
 
         if (minutosSinActividad >= sessionTimeoutMinutes) {
             log.error("Sesión expirada, loginId={}, minutosSinActividad={}",
@@ -163,7 +167,7 @@ public class LoginServiceImpl implements LoginService {
         }
 
         // Sesión "deslizante": cada uso válido renueva la ventana de 5 minutos
-        datosBiometricos.setUltimaActividad(LocalDateTime.now());
+        datosBiometricos.setUltimaActividad(LocalDateTime.now(ZONA_HORARIA));
         datosBiometricosLoginRepository.save(datosBiometricos);
 
         Login login = loginRepository.findById(datosBiometricos.getLoginId())

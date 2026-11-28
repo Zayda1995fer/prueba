@@ -47,7 +47,7 @@ public class ClienteConsultaRequest {
              message = "El correo electrónico no tiene un formato válido (ejemplo: usuario@dominio.com, sin espacios)")
     private String correoElectronico;
 
-    @Pattern(regexp = "^[0-9]{10}$", message = "El número de cuenta debe tener exactamente 10 dígitos")
+    @Pattern(regexp = "^\\d{10}$", message = "El número de cuenta debe tener exactamente 10 dígitos")
     private String numeroCuenta;
 
     private Boolean activo;
