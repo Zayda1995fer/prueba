@@ -48,4 +48,42 @@ public class ProductoPago {
 
     @Column(name = "activo", nullable = false)
     private Boolean activo = true;
+
+    /** Nombre del proveedor (p. ej. "CFE", "Telcel"). */
+    @Column(name = "servicio")
+    private String servicio;
+
+    @Column(name = "id_cat_tipo_servicio")
+    private Integer idCatTipoServicio;
+
+    @Column(name = "categoria")
+    private String categoria;
+
+    /** Define qué campos espera sendTx: 1 recarga/pin, 2 pago de servicio, 4 consulta de saldo. */
+    @Column(name = "tipo_front")
+    private Integer tipoFront;
+
+    @Column(name = "tipo_referencia")
+    private String tipoReferencia;
+
+    @Column(name = "comision", nullable = false)
+    private BigDecimal comision = BigDecimal.ZERO;
+
+    /** Instrucciones del proveedor para el cliente. */
+    @Column(name = "leyenda", columnDefinition = "TEXT")
+    private String leyenda;
+
+    @Column(name = "muestra_ayuda", nullable = false)
+    private Boolean muestraAyuda = false;
+
+    /** Producto "Consulta de saldo" (tipoFront 4) del mismo servicio; con él se verifica la referencia. */
+    @Column(name = "id_producto_consulta")
+    private Integer idProductoConsulta;
+
+    public static final String DESTINO_NINGUNO = "NINGUNO";
+    public static final int TIPO_FRONT_PAGO_SERVICIO = 2;
+
+    public boolean esPagoDeServicio() {
+        return tipoFront != null && tipoFront == TIPO_FRONT_PAGO_SERVICIO;
+    }
 }

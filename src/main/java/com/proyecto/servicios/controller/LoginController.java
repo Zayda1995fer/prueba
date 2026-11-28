@@ -7,6 +7,7 @@ import com.proyecto.servicios.model.onboarding.LoginResponse;
 import com.proyecto.servicios.model.onboarding.SesionRequest;
 import com.proyecto.servicios.service.LoginService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -47,5 +48,15 @@ public class LoginController {
     @PostMapping(value = "/login/validar", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Integer> validarSesion(@Valid @RequestBody SesionRequest request) {
         return ResponseEntity.ok(loginService.validarSesion(request.getTokenSesion()));
+    }
+
+    // Cierra la sesión del token enviado en "Authorization: Bearer <tokenSesion>". Siempre responde 204
+    @PostMapping("/logout")
+    public ResponseEntity<Void> cerrarSesion(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String autorizacion) {
+        if (autorizacion != null && autorizacion.startsWith("Bearer ")) {
+            loginService.cerrarSesion(autorizacion.substring("Bearer ".length()).trim());
+        }
+        return ResponseEntity.noContent().build();
     }
 }

@@ -1,6 +1,6 @@
 package com.proyecto.servicios.service.Impl;
 
-import com.proyecto.servicios.client.GestoPagoAuthClient;
+import com.proyecto.servicios.client.GestoPagoApi;
 import com.proyecto.servicios.entity.gestopago.GestoPagoToken;
 import com.proyecto.servicios.mapper.GestoPagoTokenMapper;
 import com.proyecto.servicios.model.gestopago.GestoPagoAuthResponse;
@@ -15,9 +15,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Base64;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,7 +32,7 @@ class GestoPagoTokenServiceImplTest {
     private static final String TOKEN = "eyJhbGciOiJIUzI1NiJ9.token-secreto";
 
     @Mock
-    private GestoPagoAuthClient authClient;
+    private GestoPagoApi api;
     @Mock
     private GestoPagoTokenRepository tokenRepository;
 
@@ -38,18 +42,16 @@ class GestoPagoTokenServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        servicio = new GestoPagoTokenServiceImpl(authClient, tokenRepository,
+        servicio = new GestoPagoTokenServiceImpl(api, tokenRepository,
                 Mappers.getMapper(GestoPagoTokenMapper.class), cifrado);
         ReflectionTestUtils.setField(servicio, "idDistribuidor", 83);
         ReflectionTestUtils.setField(servicio, "codigoDispositivo", "GPS83-TPV-17");
-        ReflectionTestUtils.setField(servicio, "password", "clave");
     }
 
     @Test
     void renovarToken_loGuardaCifradoNuncaEnTextoPlano() {
-        GestoPagoAuthResponse respuesta = new GestoPagoAuthResponse();
-        respuesta.setToken(TOKEN);
-        when(authClient.authenticate(83, "GPS83-TPV-17", "clave")).thenReturn(respuesta);
+        when(api.autenticar()).thenReturn(new GestoPagoApi.RespuestaHttp(200,
+                "{\"success\": true, \"token\": \"" + TOKEN + "\"}"));
         when(tokenRepository.findByIdDistribuidorAndCodigoDispositivo(83, "GPS83-TPV-17")).thenReturn(Optional.empty());
 
         servicio.renovarToken();
@@ -82,6 +84,40 @@ class GestoPagoTokenServiceImplTest {
         when(tokenRepository.findByIdDistribuidorAndCodigoDispositivo(83, "GPS83-TPV-17")).thenReturn(Optional.of(enBd));
 
         assertThat(servicio.obtenerTokenActivo(83, "GPS83-TPV-17")).isEmpty();
+    }
+
+    @Test
+    void renovarToken_siGestoPagoRespondeSuccessFalse_noGuardaNada() {
+        when(api.autenticar()).thenReturn(new GestoPagoApi.RespuestaHttp(200, "{\"success\": false}"));
+
+        servicio.renovarToken();
+
+        verify(tokenRepository, never()).save(any());
+    }
+
+    @Test
+    void renovarSiVence_conTokenReciente_noPideOtro() {
+        GestoPagoToken enBd = new GestoPagoToken();
+        enBd.setActivo(true);
+        enBd.setFechaActualizacion(LocalDateTime.now(ZoneId.of("America/Mexico_City")).minusHours(2));
+        when(tokenRepository.findByIdDistribuidorAndCodigoDispositivo(83, "GPS83-TPV-17")).thenReturn(Optional.of(enBd));
+
+        servicio.renovarSiVence();
+
+        verify(api, never()).autenticar();
+    }
+
+    @Test
+    void renovarSiVence_conTokenDeMasDe23Horas_pideUnoNuevo() {
+        GestoPagoToken enBd = new GestoPagoToken();
+        enBd.setActivo(true);
+        enBd.setFechaActualizacion(LocalDateTime.now(ZoneId.of("America/Mexico_City")).minusHours(24));
+        when(tokenRepository.findByIdDistribuidorAndCodigoDispositivo(83, "GPS83-TPV-17")).thenReturn(Optional.of(enBd));
+        when(api.autenticar()).thenReturn(new GestoPagoApi.RespuestaHttp(200, "{\"success\":true,\"token\":\"x\"}"));
+
+        servicio.renovarSiVence();
+
+        verify(api).autenticar();
     }
 
     @Test

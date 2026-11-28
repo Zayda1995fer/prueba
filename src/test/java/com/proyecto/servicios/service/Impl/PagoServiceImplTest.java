@@ -55,13 +55,16 @@ class PagoServiceImplTest {
     private ProductoPagoRepository productoRepository;
     @Mock
     private CuentaRepository cuentaRepository;
+    @Mock
+    private com.proyecto.servicios.service.ReferenciaService referencias;
 
     private PagoServiceImpl servicio;
 
     @BeforeEach
     void setUp() {
         servicio = new PagoServiceImpl(validador, transacciones, gateway, pagoRepository, productoRepository,
-                cuentaRepository);
+                cuentaRepository, referencias);
+        org.mockito.Mockito.lenient().when(referencias.estaValidada(any(), any(), any())).thenReturn(true);
     }
 
     // ---------------- datos de prueba ----------------
@@ -300,5 +303,38 @@ class PagoServiceImplTest {
         request.setIdUser(5);
 
         assertError(() -> servicio.consultarPago(request, request.getIdUser()), CatalogoError.PAGO_NO_ENCONTRADO);
+    }
+
+    @Test
+    void pagar_sinValidarLaReferencia_seRechazaAntesDeReservar() {
+        ProductoPago producto = producto();
+        when(validador.validar(any())).thenReturn(producto);
+        when(referencias.estaValidada(5, 1, "ABC12345")).thenReturn(false);
+
+        assertError(() -> servicio.pagar(request(), 5), CatalogoError.REFERENCIA_NO_VALIDADA);
+        org.mockito.Mockito.verifyNoInteractions(transacciones, gateway);
+    }
+
+    @Test
+    void historial_soloDelClienteDeLaSesionConServicioYLogo() {
+        Pago exitoso = pago(Pago.ESTATUS_EXITOSO);
+        exitoso.setFolioTransaccion("100074211");
+        exitoso.setIdTx("291620941");
+        ProductoPago producto = producto();
+        producto.setServicio("CFE");
+        producto.setCategoria("Servicios");
+        when(pagoRepository.findByClienteIdOrderByFechaCreacionDesc(eq(5), any())).thenReturn(java.util.List.of(exitoso));
+        when(productoRepository.findAllById(java.util.List.of(1))).thenReturn(java.util.List.of(producto));
+
+        var historial = servicio.historial(5);
+
+        assertThat(historial).hasSize(1);
+        assertThat(historial.get(0).getServicio()).isEqualTo("CFE");
+        assertThat(historial.get(0).getLogoUrl()).isEqualTo("/catalogo/logo/10");
+        assertThat(historial.get(0).getReferencia()).isEqualTo("ABC12345");
+        assertThat(historial.get(0).getDestino()).isEqualTo("****2345");
+        assertThat(historial.get(0).getFolioTransaccion()).isEqualTo("100074211");
+        assertThat(historial.get(0).getIdTransaccionProveedor()).isEqualTo("291620941");
+        assertThat(historial.get(0).getSaldoActual()).isNull();
     }
 }

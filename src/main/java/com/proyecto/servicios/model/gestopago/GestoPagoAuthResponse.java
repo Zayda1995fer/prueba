@@ -14,6 +14,9 @@ public class GestoPagoAuthResponse {
 
     private String message;
 
+    /** GestoPago responde {"success": true|false, "token": "..."}. */
+    private Boolean success;
+
     private Integer status;
 
     @JsonProperty("token_type")

@@ -2,7 +2,7 @@ package com.proyecto.servicios.integracion;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.proyecto.servicios.client.GestoPagoTxClient;
+import com.proyecto.servicios.client.GestoPagoApi;
 import com.proyecto.servicios.config.SesionInterceptor;
 import com.proyecto.servicios.config.WebConfig;
 import com.proyecto.servicios.controller.PagoController;
@@ -14,7 +14,6 @@ import com.proyecto.servicios.entity.onboarding.ProductoPago;
 import com.proyecto.servicios.exception.CatalogoError;
 import com.proyecto.servicios.exception.GlobalExceptionHandler;
 import com.proyecto.servicios.exception.NegocioException;
-import com.proyecto.servicios.model.gestopago.GestoPagoTxResponse;
 import com.proyecto.servicios.repositorys.onboarding.ClienteRepository;
 import com.proyecto.servicios.repositorys.onboarding.CuentaRepository;
 import com.proyecto.servicios.repositorys.onboarding.PagoRepository;
@@ -27,9 +26,8 @@ import com.proyecto.servicios.service.Impl.GestoPagoGatewayImpl;
 import com.proyecto.servicios.service.Impl.PagoServiceImpl;
 import com.proyecto.servicios.service.Impl.PagoTransaccionServiceImpl;
 import com.proyecto.servicios.service.NotificacionService;
+import com.proyecto.servicios.service.ReferenciaService;
 import com.proyecto.servicios.validation.ValidadorPago;
-import feign.Request;
-import feign.RetryableException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,8 +45,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import java.math.BigDecimal;
-import java.net.SocketTimeoutException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -63,6 +59,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -98,7 +95,9 @@ class PagoFlujoCompletoTest {
     @Mock
     private NotificacionService notificacionService;
     @Mock
-    private GestoPagoTxClient client;
+    private GestoPagoApi client;
+    @Mock
+    private ReferenciaService referencias;
     @Mock
     private GestoPagoTokenService tokenService;
     @Mock
@@ -136,6 +135,10 @@ class PagoFlujoCompletoTest {
         luz.setMontoMinimo(new BigDecimal("10.00"));
         luz.setMontoMaximo(new BigDecimal("10000.00"));
         luz.setActivo(true);
+        luz.setTipoFront(ProductoPago.TIPO_FRONT_PAGO_SERVICIO);
+        luz.setServicio("CFE");
+        // El cliente ya validó la referencia (paso previo obligatorio)
+        when(referencias.estaValidada(5, 1, "ABC12345")).thenReturn(true);
 
         // Sesión del cliente 5, titular de la cuenta
         when(loginService.validarSesion(TOKEN_SESION)).thenReturn(5);
@@ -181,15 +184,8 @@ class PagoFlujoCompletoTest {
 
         // Capas reales
         GestoPagoGatewayImpl gateway = new GestoPagoGatewayImpl(client, tokenService);
-        ReflectionTestUtils.setField(gateway, "url", "https://gestopago.portalventas.net");
         ReflectionTestUtils.setField(gateway, "idDistribuidor", 83);
         ReflectionTestUtils.setField(gateway, "codigoDispositivo", "GPS83-TPV-17");
-        ReflectionTestUtils.setField(gateway, "idUser", 83);
-        ReflectionTestUtils.setField(gateway, "upc", "");
-        ReflectionTestUtils.setField(gateway, "zonaHoraria", "America/Mexico_City");
-        ReflectionTestUtils.setField(gateway, "codigoExito", "0");
-        ReflectionTestUtils.setField(gateway, "codigosPendientes", "");
-        ReflectionTestUtils.setField(gateway, "codigosNoAplicada", "10");
 
         PagoTransaccionServiceImpl transacciones = new PagoTransaccionServiceImpl(clienteRepository, cuentaRepository,
                 pagoRepository, productoRepository, dobleFactorService, notificacionService);
@@ -197,7 +193,7 @@ class PagoFlujoCompletoTest {
         ReflectionTestUtils.setField(transacciones, "maxIntentosConciliacion", 3);
 
         PagoServiceImpl pagoService = new PagoServiceImpl(new ValidadorPago(productoRepository), transacciones,
-                gateway, pagoRepository, productoRepository, cuentaRepository);
+                gateway, pagoRepository, productoRepository, cuentaRepository, referencias);
 
         conciliacion = new ConciliacionServiceImpl(pagoRepository, gateway, transacciones);
         ReflectionTestUtils.setField(conciliacion, "activa", true);
@@ -208,7 +204,7 @@ class PagoFlujoCompletoTest {
         ObjectMapper estricto = WebConfig.crearMapperEstricto(new ObjectMapper().registerModule(new JavaTimeModule()));
         LocalValidatorFactoryBean validador = new LocalValidatorFactoryBean();
         validador.afterPropertiesSet();
-        mvc = MockMvcBuilders.standaloneSetup(new PagoController(pagoService, dobleFactorService))
+        mvc = MockMvcBuilders.standaloneSetup(new PagoController(pagoService, dobleFactorService, referencias))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(estricto))
                 .setValidator(validador)
@@ -242,18 +238,24 @@ class PagoFlujoCompletoTest {
                 .content("{\"idSolicitud\":\"" + solicitud + "\",\"idUser\":5}"));
     }
 
-    private GestoPagoTxResponse respuesta(String codigo, String folio) {
-        GestoPagoTxResponse r = new GestoPagoTxResponse();
-        r.setCodigo(codigo);
-        r.setFolioTransaccion(folio);
-        return r;
+    /** Respuesta XML como la de GestoPago. */
+    private GestoPagoApi.RespuestaHttp respuesta(String codigo, String folio) {
+        String autorizacion = folio == null ? "-1" : folio;
+        return new GestoPagoApi.RespuestaHttp(200, "<RESPONSE><ID_TX>77</ID_TX><NUM_AUTORIZACION>" + autorizacion
+                + "</NUM_AUTORIZACION><MENSAJE><CODIGO>" + codigo + "</CODIGO><TEXTO>Texto del proveedor</TEXTO>"
+                + "</MENSAJE></RESPONSE>");
     }
 
-    private RetryableException timeout() {
-        Request peticion = Request.create(Request.HttpMethod.POST, "http://localhost/x", Map.of(), null,
-                StandardCharsets.UTF_8, null);
-        return new RetryableException(-1, "timeout", Request.HttpMethod.POST, new SocketTimeoutException("t"),
-                (Long) null, peticion);
+    private GestoPagoApi.SinRespuestaException timeout() {
+        return new GestoPagoApi.SinRespuestaException("timeout", null);
+    }
+
+    private GestoPagoApi.RespuestaHttp envio() {
+        return client.enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
+    }
+
+    private GestoPagoApi.RespuestaHttp confirmacion() {
+        return client.enviarCifrado(eq(GestoPagoApi.CONFIRM_TX), anyString(), anyString(), any());
     }
 
     private Pago unicoPago() {
@@ -272,7 +274,7 @@ class PagoFlujoCompletoTest {
 
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("2000.00");
         assertThat(pagos).isEmpty();
-        verify(client, never()).enviarTx(anyString(), any());
+        verify(client, never()).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
     }
 
     @Test
@@ -284,12 +286,12 @@ class PagoFlujoCompletoTest {
 
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("2000.00");
         assertThat(pagos).isEmpty();
-        verify(client, never()).enviarTx(anyString(), any());
+        verify(client, never()).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
     }
 
     @Test
     void pagoExitoso_descuentaElSaldoGuardaElPagoYAvisaAlCliente() throws Exception {
-        when(client.enviarTx(anyString(), any())).thenReturn(respuesta("0", "FOL-1"));
+        when(envio()).thenReturn(respuesta("01", "FOL-1"));
 
         pagar(SOLICITUD_1, "350.00")
                 .andExpect(status().isCreated())
@@ -305,7 +307,7 @@ class PagoFlujoCompletoTest {
 
     @Test
     void laMismaSolicitudDosVeces_cobraYLlamaAlProveedorUnaSolaVez() throws Exception {
-        when(client.enviarTx(anyString(), any())).thenReturn(respuesta("0", "FOL-1"));
+        when(envio()).thenReturn(respuesta("01", "FOL-1"));
 
         pagar(SOLICITUD_1, "350.00").andExpect(status().isCreated());
         pagar(SOLICITUD_1, "350.00")
@@ -314,34 +316,34 @@ class PagoFlujoCompletoTest {
 
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("1650.00");
         assertThat(pagos).hasSize(1);
-        verify(client, times(1)).enviarTx(anyString(), any());
+        verify(client, times(1)).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
     }
 
     @Test
     void laMismaSolicitudConOtroMonto_esConflictoYNoCobra() throws Exception {
-        when(client.enviarTx(anyString(), any())).thenReturn(respuesta("0", "FOL-1"));
+        when(envio()).thenReturn(respuesta("01", "FOL-1"));
         pagar(SOLICITUD_1, "350.00").andExpect(status().isCreated());
 
         pagar(SOLICITUD_1, "900.00").andExpect(status().isConflict());
 
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("1650.00");
-        verify(client, times(1)).enviarTx(anyString(), any());
+        verify(client, times(1)).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
     }
 
     @Test
     void pagoIgualConOtroIdDeSolicitud_sePideComoDuplicadoYNoCobra() throws Exception {
-        when(client.enviarTx(anyString(), any())).thenReturn(respuesta("0", "FOL-1"));
+        when(envio()).thenReturn(respuesta("01", "FOL-1"));
         pagar(SOLICITUD_1, "350.00").andExpect(status().isCreated());
 
         pagar(SOLICITUD_2, "350.00").andExpect(status().isConflict());
 
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("1650.00");
-        verify(client, times(1)).enviarTx(anyString(), any());
+        verify(client, times(1)).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
     }
 
     @Test
     void rechazoDelProveedor_devuelveElSaldoYAvisaQueNoHuboCargo() throws Exception {
-        when(client.enviarTx(anyString(), any())).thenReturn(respuesta("5", null));
+        when(envio()).thenReturn(respuesta("05", null));
 
         pagar(SOLICITUD_1, "350.00")
                 .andExpect(status().isUnprocessableEntity())
@@ -353,12 +355,45 @@ class PagoFlujoCompletoTest {
     }
 
     @Test
+    void sinValidarLaReferencia_noSePuedePagar() throws Exception {
+        when(referencias.estaValidada(5, 1, "ABC12345")).thenReturn(false);
+
+        pagar(SOLICITUD_1, "350.00").andExpect(status().isConflict());
+
+        assertThat(cuenta.getSaldo()).isEqualByComparingTo("2000.00");
+        assertThat(pagos).isEmpty();
+        verify(client, never()).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
+    }
+
+    @Test
+    void pagoDeServicio_mandaReferenciaYMontoConTelefonoFijo() throws Exception {
+        when(envio()).thenReturn(respuesta("01", "FOL-1"));
+
+        pagar(SOLICITUD_1, "350.00").andExpect(status().isCreated());
+
+        String payload = unicoPago().getPayloadTx();
+        assertThat(payload).contains("\"idProducto\":1", "\"idServicio\":10", "\"telefono\":\"1111111111\"",
+                "\"referencia\":\"ABC12345\"", "\"montoPago\":350.00", "\"unidad\":\"GESTOPAGO-APP\"");
+        assertThat(unicoPago().getUpc()).hasSize(15);
+        verify(client).enviarCifrado(GestoPagoApi.SEND_TX, "TOKEN-SECRETO", payload, unicoPago().getId());
+    }
+
+    @Test
+    void rechazoDelProveedor_muestraElTextoDelProveedor() throws Exception {
+        when(envio()).thenReturn(respuesta("02", null));
+
+        pagar(SOLICITUD_1, "350.00")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value(containsString("Texto del proveedor")));
+    }
+
+    @Test
     void saldoInsuficiente_noLlegaAlProveedor() throws Exception {
         pagar(SOLICITUD_1, "2500.00").andExpect(status().isUnprocessableEntity());
 
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("2000.00");
         assertThat(pagos).isEmpty();
-        verify(client, never()).enviarTx(anyString(), any());
+        verify(client, never()).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
     }
 
     @Test
@@ -366,7 +401,7 @@ class PagoFlujoCompletoTest {
         pagar(SOLICITUD_1, "10001.00").andExpect(status().isBadRequest());
 
         assertThat(pagos).isEmpty();
-        verify(client, never()).enviarTx(anyString(), any());
+        verify(client, never()).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
     }
 
     @Test
@@ -378,12 +413,12 @@ class PagoFlujoCompletoTest {
 
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("2000.00");
         assertThat(pagos).isEmpty();
-        verify(client, never()).enviarTx(anyString(), any());
+        verify(client, never()).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
     }
 
     @Test
     void timeout_dejaElSaldoRetenido_yLaConciliacionLoConfirmaSinReenviar() throws Exception {
-        when(client.enviarTx(anyString(), any())).thenThrow(timeout());
+        when(envio()).thenThrow(timeout());
 
         pagar(SOLICITUD_1, "350.00")
                 .andExpect(status().isAccepted())
@@ -392,35 +427,35 @@ class PagoFlujoCompletoTest {
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("1650.00");   // NO se asumió que falló
 
         // El proveedor sí lo había aplicado
-        when(client.consultarTx(anyString(), any())).thenReturn(respuesta("0", "FOL-9"));
+        when(confirmacion()).thenReturn(respuesta("01", "FOL-9"));
         assertThat(conciliacion.conciliarPendientes()).isEqualTo(1);
 
         assertThat(unicoPago().getEstatus()).isEqualTo(Pago.ESTATUS_EXITOSO);
         assertThat(unicoPago().getFolioTransaccion()).isEqualTo("FOL-9");
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("1650.00");
-        verify(client, times(1)).enviarTx(anyString(), any());   // jamás se reenvió
+        verify(client, times(1)).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());   // jamás se reenvió
         consultar(SOLICITUD_1).andExpect(status().isOk()).andExpect(jsonPath("$.data.estatus").value("EXITOSO"));
     }
 
     @Test
     void timeout_yElProveedorNoLoAplico_laConciliacionDevuelveElSaldoUnaSolaVez() throws Exception {
-        when(client.enviarTx(anyString(), any())).thenThrow(timeout());
+        when(envio()).thenThrow(timeout());
         pagar(SOLICITUD_1, "350.00").andExpect(status().isAccepted());
 
-        when(client.consultarTx(anyString(), any())).thenReturn(respuesta("10", null));
+        when(confirmacion()).thenReturn(respuesta("70", null));
         conciliacion.conciliarPendientes();
         conciliacion.conciliarPendientes();   // una segunda corrida no debe devolver otra vez
 
         assertThat(unicoPago().getEstatus()).isEqualTo(Pago.ESTATUS_RECHAZADO);
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("2000.00");
-        verify(client, times(1)).enviarTx(anyString(), any());
+        verify(client, times(1)).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
     }
 
     @Test
     void timeout_yLaConsultaTampocoResponde_pasaARevisionManualConElSaldoRetenido() throws Exception {
-        when(client.enviarTx(anyString(), any())).thenThrow(timeout());
+        when(envio()).thenThrow(timeout());
         pagar(SOLICITUD_1, "350.00").andExpect(status().isAccepted());
-        when(client.consultarTx(anyString(), any())).thenThrow(timeout());
+        when(confirmacion()).thenThrow(timeout());
 
         conciliacion.conciliarPendientes();
         conciliacion.conciliarPendientes();
@@ -429,13 +464,13 @@ class PagoFlujoCompletoTest {
 
         assertThat(unicoPago().getEstatus()).isEqualTo(Pago.ESTATUS_REVISION_MANUAL);
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("1650.00");
-        verify(client, times(3)).consultarTx(anyString(), any());
-        verify(client, times(1)).enviarTx(anyString(), any());
+        verify(client, times(3)).enviarCifrado(eq(GestoPagoApi.CONFIRM_TX), anyString(), anyString(), any());
+        verify(client, times(1)).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
     }
 
     @Test
     void reintentoDelClienteTrasUnTimeout_noCobraDeNuevo() throws Exception {
-        when(client.enviarTx(anyString(), any())).thenThrow(timeout());
+        when(envio()).thenThrow(timeout());
         pagar(SOLICITUD_1, "350.00").andExpect(status().isAccepted());
 
         // El cliente reintenta con la misma solicitud
@@ -444,6 +479,6 @@ class PagoFlujoCompletoTest {
                 .andExpect(jsonPath("$.data.estatus").value("POR_CONCILIAR"));
 
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("1650.00");
-        verify(client, times(1)).enviarTx(anyString(), any());
+        verify(client, times(1)).enviarCifrado(eq(GestoPagoApi.SEND_TX), anyString(), anyString(), any());
     }
 }

@@ -8,17 +8,23 @@ import com.proyecto.servicios.model.onboarding.Codigo2faResponse;
 import com.proyecto.servicios.model.onboarding.PagoConsultaRequest;
 import com.proyecto.servicios.model.onboarding.PagoRequest;
 import com.proyecto.servicios.model.onboarding.PagoResponse;
+import com.proyecto.servicios.model.onboarding.ReferenciaValidacionRequest;
+import com.proyecto.servicios.model.onboarding.ReferenciaValidacionResponse;
 import com.proyecto.servicios.service.DobleFactorService;
+import com.proyecto.servicios.service.ReferenciaService;
 import com.proyecto.servicios.service.PagoService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * Solo recibe, delega y responde: toda la lógica está en los servicios.
@@ -30,10 +36,31 @@ public class PagoController {
 
     private final PagoService pagoService;
     private final DobleFactorService dobleFactorService;
+    private final ReferenciaService referenciaService;
 
-    public PagoController(PagoService pagoService, DobleFactorService dobleFactorService) {
+    public PagoController(PagoService pagoService, DobleFactorService dobleFactorService,
+                          ReferenciaService referenciaService) {
         this.pagoService = pagoService;
         this.dobleFactorService = dobleFactorService;
+        this.referenciaService = referenciaService;
+    }
+
+    /** Paso obligatorio antes de pagar: valida el formato y, si se puede, consulta la referencia con GestoPago. */
+    @PostMapping(value = "/referencia", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<RespuestaExitosa<ReferenciaValidacionResponse>> validarReferencia(
+            @Valid @RequestBody ReferenciaValidacionRequest request,
+            @RequestAttribute(SesionInterceptor.CLIENTE_AUTENTICADO) Integer clienteAutenticado) {
+        ReferenciaValidacionResponse response = referenciaService.validar(request, clienteAutenticado);
+        String mensaje = response.isValida() ? "Referencia validada" : "La referencia no es válida";
+        return ResponseEntity.ok(RespuestaExitosa.de(HttpStatus.OK, mensaje, response));
+    }
+
+    /** Historial de pagos del cliente de la sesión (nunca de otro cliente). */
+    @GetMapping("/historial")
+    public ResponseEntity<RespuestaExitosa<List<PagoResponse>>> historial(
+            @RequestAttribute(SesionInterceptor.CLIENTE_AUTENTICADO) Integer clienteAutenticado) {
+        return ResponseEntity.ok(RespuestaExitosa.de(HttpStatus.OK, "Historial consultado correctamente",
+                pagoService.historial(clienteAutenticado)));
     }
 
     /** 201 si el proveedor confirmó el pago; 202 si aún está por confirmarse (el saldo queda retenido). */

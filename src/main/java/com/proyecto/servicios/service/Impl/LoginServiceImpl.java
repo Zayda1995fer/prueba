@@ -5,12 +5,14 @@ import com.proyecto.servicios.exception.CatalogoError;
 import com.proyecto.servicios.entity.onboarding.Cliente;
 import com.proyecto.servicios.entity.onboarding.DatosBiometricosLogin;
 import com.proyecto.servicios.entity.onboarding.Login;
+import com.proyecto.servicios.entity.onboarding.Sesion;
 import com.proyecto.servicios.model.onboarding.LoginRegistroRequest;
 import com.proyecto.servicios.model.onboarding.LoginRequest;
 import com.proyecto.servicios.model.onboarding.LoginResponse;
 import com.proyecto.servicios.repositorys.onboarding.ClienteRepository;
 import com.proyecto.servicios.repositorys.onboarding.DatosBiometricosLoginRepository;
 import com.proyecto.servicios.repositorys.onboarding.LoginRepository;
+import com.proyecto.servicios.repositorys.onboarding.SesionRepository;
 import com.proyecto.servicios.service.CifradoService;
 import com.proyecto.servicios.service.LoginService;
 import com.proyecto.servicios.util.LimitadorIntentosLogin;
@@ -35,6 +37,7 @@ public class LoginServiceImpl implements LoginService {
     private final ClienteRepository clienteRepository;
     private final PasswordEncoder passwordEncoder;
     private final CifradoService cifradoService;
+    private final SesionRepository sesionRepository;
 
     // Máximo de intentos fallidos seguidos por usuario y tiempo de bloqueo
     private static final int MAX_INTENTOS_FALLIDOS = 5;
@@ -51,12 +54,14 @@ public class LoginServiceImpl implements LoginService {
                              DatosBiometricosLoginRepository datosBiometricosLoginRepository,
                              ClienteRepository clienteRepository,
                              PasswordEncoder passwordEncoder,
-                             CifradoService cifradoService) {
+                             CifradoService cifradoService,
+                             SesionRepository sesionRepository) {
         this.loginRepository = loginRepository;
         this.datosBiometricosLoginRepository = datosBiometricosLoginRepository;
         this.clienteRepository = clienteRepository;
         this.passwordEncoder = passwordEncoder;
         this.cifradoService = cifradoService;
+        this.sesionRepository = sesionRepository;
     }
 
     @Override
@@ -125,27 +130,25 @@ public class LoginServiceImpl implements LoginService {
         }
         limitadorIntentos.registrarExito(request.getUsuario());
 
-        DatosBiometricosLogin datosBiometricos = datosBiometricosLoginRepository.findByLoginId(login.getId())
-                .orElseGet(() -> {
-                    DatosBiometricosLogin nuevo = new DatosBiometricosLogin();
-                    nuevo.setLoginId(login.getId());
-                    return nuevo;
-                });
-
-        // Se genera el token en texto plano (esto es lo único que se le
-        // entrega al cliente); en la base de datos solo quedan su versión
-        // cifrada (por si se necesita auditar) y su hash (para buscarlo).
+        // Una sesión por dispositivo: entrar desde el celular no cierra la sesión de la web.
+        // El token en texto plano solo se le entrega al cliente; en la BD queda su hash.
         String tokenPlano = UUID.randomUUID().toString();
-        datosBiometricos.setTokenSesionCifrado(cifradoService.cifrar(tokenPlano));
-        datosBiometricos.setTokenSesionHash(cifradoService.hashParaBusqueda(tokenPlano));
-        datosBiometricos.setUltimaActividad(LocalDateTime.now(ZONA_HORARIA));
-        datosBiometricosLoginRepository.save(datosBiometricos);
+        Sesion sesion = new Sesion();
+        sesion.setLoginId(login.getId());
+        sesion.setTokenHash(cifradoService.hashParaBusqueda(tokenPlano));
+        sesion.setPlataforma(Sesion.PLATAFORMA_MOVIL.equals(request.getPlataforma())
+                ? Sesion.PLATAFORMA_MOVIL : Sesion.PLATAFORMA_WEB);
+        sesion.setUltimaActividad(LocalDateTime.now(ZONA_HORARIA));
+        sesionRepository.save(sesion);
 
         log.info("Autenticación finalizada correctamente, usuario={}", request.getUsuario());
 
         LoginResponse response = new LoginResponse();
         response.setTokenSesion(tokenPlano);
         response.setDuracionSesionMinutos((int) sessionTimeoutMinutes);
+        response.setIdCliente(login.getClienteId());
+        response.setUsuario(login.getUsuario());
+        clienteRepository.findById(login.getClienteId()).ifPresent(c -> response.setNombre(c.getNombre()));
         return response;
     }
 
@@ -153,27 +156,40 @@ public class LoginServiceImpl implements LoginService {
     public Integer validarSesion(String tokenSesion) {
         String hashRecibido = cifradoService.hashParaBusqueda(tokenSesion);
 
-        DatosBiometricosLogin datosBiometricos = datosBiometricosLoginRepository.findByTokenSesionHash(hashRecibido)
+        Sesion sesion = sesionRepository.findByTokenHashAndActivaTrue(hashRecibido)
                 .orElseThrow(() -> new NegocioException(CatalogoError.TOKEN_INVALIDO));
 
-        ZonedDateTime ultimaActividad = datosBiometricos.getUltimaActividad().atZone(ZONA_HORARIA);
+        ZonedDateTime ultimaActividad = sesion.getUltimaActividad().atZone(ZONA_HORARIA);
         long minutosSinActividad = ChronoUnit.MINUTES.between(
                 ultimaActividad, ZonedDateTime.now(ZONA_HORARIA));
 
         if (minutosSinActividad >= sessionTimeoutMinutes) {
             log.error("Sesión expirada, loginId={}, minutosSinActividad={}",
-                    datosBiometricos.getLoginId(), minutosSinActividad);
+                    sesion.getLoginId(), minutosSinActividad);
+            sesion.setActiva(false);
+            sesionRepository.save(sesion);
             throw new NegocioException(CatalogoError.SESION_EXPIRADA, sessionTimeoutMinutes);
         }
 
         // Sesión "deslizante": cada uso válido renueva la ventana de 5 minutos
-        datosBiometricos.setUltimaActividad(LocalDateTime.now(ZONA_HORARIA));
-        datosBiometricosLoginRepository.save(datosBiometricos);
+        sesion.setUltimaActividad(LocalDateTime.now(ZONA_HORARIA));
+        sesionRepository.save(sesion);
 
-        Login login = loginRepository.findById(datosBiometricos.getLoginId())
+        Login login = loginRepository.findById(sesion.getLoginId())
+                .filter(l -> Boolean.TRUE.equals(l.getActivo()))
                 .orElseThrow(() -> new NegocioException(CatalogoError.TOKEN_INVALIDO));
 
         return login.getClienteId();
+    }
+
+    @Override
+    public void cerrarSesion(String tokenSesion) {
+        sesionRepository.findByTokenHashAndActivaTrue(cifradoService.hashParaBusqueda(tokenSesion))
+                .ifPresent(sesion -> {
+                    sesion.setActiva(false);
+                    sesionRepository.save(sesion);
+                    log.info("Sesión cerrada, loginId={}, plataforma={}", sesion.getLoginId(), sesion.getPlataforma());
+                });
     }
 
     @Override

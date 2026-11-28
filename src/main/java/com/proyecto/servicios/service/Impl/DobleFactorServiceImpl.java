@@ -12,6 +12,7 @@ import com.proyecto.servicios.repositorys.onboarding.Codigo2faRepository;
 import com.proyecto.servicios.repositorys.onboarding.CuentaRepository;
 import com.proyecto.servicios.service.CifradoService;
 import com.proyecto.servicios.service.DobleFactorService;
+import com.proyecto.servicios.service.NotificacionService;
 import com.proyecto.servicios.validation.VerificadorTitular;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,6 +37,7 @@ public class DobleFactorServiceImpl implements DobleFactorService {
     private final CuentaRepository cuentaRepository;
     private final ClienteRepository clienteRepository;
     private final CifradoService cifradoService;
+    private final NotificacionService notificacionService;
     private final SecureRandom aleatorio = new SecureRandom();
 
     @Value("${app.pagos.2fa.vigencia-minutos:5}")
@@ -48,11 +50,13 @@ public class DobleFactorServiceImpl implements DobleFactorService {
     private boolean devolverCodigo;
 
     public DobleFactorServiceImpl(Codigo2faRepository codigoRepository, CuentaRepository cuentaRepository,
-                                  ClienteRepository clienteRepository, CifradoService cifradoService) {
+                                  ClienteRepository clienteRepository, CifradoService cifradoService,
+                                  NotificacionService notificacionService) {
         this.codigoRepository = codigoRepository;
         this.cuentaRepository = cuentaRepository;
         this.clienteRepository = clienteRepository;
         this.cifradoService = cifradoService;
+        this.notificacionService = notificacionService;
     }
 
     @Override
@@ -90,6 +94,8 @@ public class DobleFactorServiceImpl implements DobleFactorService {
         Codigo2faResponse response = new Codigo2faResponse();
         response.setVigenciaMinutos(vigenciaMinutos);
         response.setFechaExpiracion(nuevo.getFechaExpiracion());
+        response.setEnviadoPorCorreo(notificacionService.enviarCodigo2fa(cliente.getCorreoElectronico(),
+                cliente.getNombre(), codigo, vigenciaMinutos));
         if (devolverCodigo) {
             response.setCodigo(codigo);
         }

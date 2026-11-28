@@ -20,6 +20,9 @@ public interface PagoRepository extends JpaRepository<Pago, Integer> {
 
     Optional<Pago> findByIdSolicitud(String idSolicitud);
 
+    /** Historial del cliente, del más reciente al más antiguo. */
+    List<Pago> findByClienteIdOrderByFechaCreacionDesc(Integer clienteId, Pageable pageable);
+
     /** Bloquea el pago para que solo una transacción a la vez pueda resolverlo (respuesta vs. conciliación). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Pago p where p.id = :id")

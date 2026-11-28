@@ -12,5 +12,8 @@ public interface LoginService {
 
     Integer validarSesion(String tokenSesion);
 
+    /** Invalida la sesión de ese token (no hace nada si ya no existe o expiró). */
+    void cerrarSesion(String tokenSesion);
+
     void cambiarEstatusAcceso(Integer clienteId, boolean activo);
 }

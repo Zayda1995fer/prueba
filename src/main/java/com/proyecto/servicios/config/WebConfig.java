@@ -6,9 +6,11 @@ import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.type.LogicalType;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -20,6 +22,10 @@ public class WebConfig implements WebMvcConfigurer {
     private final ObjectMapper objectMapperBase;
     private final SesionInterceptor sesionInterceptor;
 
+    /** Orígenes que pueden llamar a la API desde el navegador (la app web). Separados por coma. */
+    @Value("${app.cors.origenes:http://localhost:*,http://127.0.0.1:*}")
+    private String[] origenesPermitidos = {"http://localhost:*"};
+
     public WebConfig(ObjectMapper objectMapperBase, SesionInterceptor sesionInterceptor) {
         this.objectMapperBase = objectMapperBase;
         this.sesionInterceptor = sesionInterceptor;
@@ -29,6 +35,16 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(sesionInterceptor).addPathPatterns("/pagos", "/pagos/**", "/cuentas/**");
+    }
+
+    /** La app móvil no necesita CORS; la web publicada en Render sí. */
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        registry.addMapping("/**")
+                .allowedOriginPatterns(origenesPermitidos)
+                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedHeaders("Authorization", "Content-Type", "Accept")
+                .maxAge(3600);
     }
 
     @Override

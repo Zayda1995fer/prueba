@@ -2,12 +2,13 @@ package com.proyecto.servicios.service.Impl;
 
 import com.proyecto.servicios.exception.CatalogoError;
 import com.proyecto.servicios.exception.NegocioException;
-import com.proyecto.servicios.entity.onboarding.DatosBiometricosLogin;
+import com.proyecto.servicios.entity.onboarding.Sesion;
 import com.proyecto.servicios.entity.onboarding.Login;
 import com.proyecto.servicios.model.onboarding.LoginRequest;
 import com.proyecto.servicios.model.onboarding.LoginResponse;
 import com.proyecto.servicios.repositorys.onboarding.ClienteRepository;
 import com.proyecto.servicios.repositorys.onboarding.DatosBiometricosLoginRepository;
+import com.proyecto.servicios.repositorys.onboarding.SesionRepository;
 import com.proyecto.servicios.repositorys.onboarding.LoginRepository;
 import com.proyecto.servicios.service.CifradoService;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,13 +41,16 @@ class LoginServiceImplTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private CifradoService cifradoService;
+    @Mock
+    private SesionRepository sesionRepository;
 
     private LoginServiceImpl loginService;
 
     @BeforeEach
     void setUp() {
         loginService = new LoginServiceImpl(
-                loginRepository, datosBiometricosLoginRepository, clienteRepository, passwordEncoder, cifradoService);
+                loginRepository, datosBiometricosLoginRepository, clienteRepository, passwordEncoder, cifradoService,
+                sesionRepository);
         ReflectionTestUtils.setField(loginService, "sessionTimeoutMinutes", 5L);
     }
 
@@ -69,27 +73,26 @@ class LoginServiceImplTest {
 
         // No probamos aquí el algoritmo de cifrado real (eso se cubre en
         // CifradoServiceImplTest); solo simulamos su comportamiento.
-        when(cifradoService.cifrar(anyString())).thenAnswer(inv -> "CIFRADO(" + inv.getArgument(0) + ")");
         when(cifradoService.hashParaBusqueda(anyString())).thenAnswer(inv -> "HASH(" + inv.getArgument(0) + ")");
         when(loginRepository.findByUsuario("juan.garcia")).thenReturn(Optional.of(login));
         when(passwordEncoder.matches("Password123", "hash-guardado")).thenReturn(true);
-        when(datosBiometricosLoginRepository.findByLoginId(1)).thenReturn(Optional.empty());
-        when(datosBiometricosLoginRepository.save(any(DatosBiometricosLogin.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        request.setPlataforma("MOVIL");
+        when(sesionRepository.save(any(Sesion.class))).thenAnswer(inv -> inv.getArgument(0));
 
         LoginResponse response = loginService.autenticar(request);
 
         // La respuesta al cliente lleva el token EN CLARO (es lo que va a usar)
         assertThat(response.getTokenSesion()).isNotBlank();
         assertThat(response.getDuracionSesionMinutos()).isEqualTo(5);
+        assertThat(response.getIdCliente()).isEqualTo(10);
 
         // Pero lo que se guardó en la "base de datos" (el mock) está cifrado/hasheado,
         // nunca el token plano
-        var captor = org.mockito.ArgumentCaptor.forClass(DatosBiometricosLogin.class);
-        org.mockito.Mockito.verify(datosBiometricosLoginRepository).save(captor.capture());
-        assertThat(captor.getValue().getTokenSesionCifrado()).startsWith("CIFRADO(");
-        assertThat(captor.getValue().getTokenSesionHash()).startsWith("HASH(");
-        assertThat(captor.getValue().getTokenSesionCifrado()).isNotEqualTo(response.getTokenSesion());
+        var captor = org.mockito.ArgumentCaptor.forClass(Sesion.class);
+        org.mockito.Mockito.verify(sesionRepository).save(captor.capture());
+        assertThat(captor.getValue().getTokenHash()).isEqualTo("HASH(" + response.getTokenSesion() + ")");
+        assertThat(captor.getValue().getPlataforma()).isEqualTo(Sesion.PLATAFORMA_MOVIL);
+        assertThat(captor.getValue().getLoginId()).isEqualTo(1);
     }
 
     @Test
@@ -135,17 +138,17 @@ class LoginServiceImplTest {
 
     @Test
     void validarSesion_dentroDelLimiteDeCincoMinutos_renuevaYRegresaClienteId() {
-        DatosBiometricosLogin datos = new DatosBiometricosLogin();
+        Sesion datos = new Sesion();
         datos.setLoginId(1);
-        datos.setTokenSesionHash("HASH(token-123)");
+        datos.setTokenHash("HASH(token-123)");
         datos.setUltimaActividad(LocalDateTime.now().minusMinutes(2));
 
         Login login = loginDeEjemplo();
 
         when(cifradoService.hashParaBusqueda("token-123")).thenReturn("HASH(token-123)");
-        when(datosBiometricosLoginRepository.findByTokenSesionHash("HASH(token-123)"))
+        when(sesionRepository.findByTokenHashAndActivaTrue("HASH(token-123)"))
                 .thenReturn(Optional.of(datos));
-        when(datosBiometricosLoginRepository.save(datos)).thenReturn(datos);
+        when(sesionRepository.save(datos)).thenReturn(datos);
         when(loginRepository.findById(1)).thenReturn(Optional.of(login));
 
         Integer clienteId = loginService.validarSesion("token-123");
@@ -155,13 +158,13 @@ class LoginServiceImplTest {
 
     @Test
     void validarSesion_pasaronMasDeCincoMinutos_lanzaSesionExpirada() {
-        DatosBiometricosLogin datos = new DatosBiometricosLogin();
+        Sesion datos = new Sesion();
         datos.setLoginId(1);
-        datos.setTokenSesionHash("HASH(token-123)");
+        datos.setTokenHash("HASH(token-123)");
         datos.setUltimaActividad(LocalDateTime.now().minusMinutes(6));
 
         when(cifradoService.hashParaBusqueda("token-123")).thenReturn("HASH(token-123)");
-        when(datosBiometricosLoginRepository.findByTokenSesionHash("HASH(token-123)"))
+        when(sesionRepository.findByTokenHashAndActivaTrue("HASH(token-123)"))
                 .thenReturn(Optional.of(datos));
 
         assertThatThrownBy(() -> loginService.validarSesion("token-123"))
@@ -171,10 +174,34 @@ class LoginServiceImplTest {
     @Test
     void validarSesion_tokenInexistente_lanzaCredencialesInvalidas() {
         when(cifradoService.hashParaBusqueda("token-falso")).thenReturn("HASH(token-falso)");
-        when(datosBiometricosLoginRepository.findByTokenSesionHash("HASH(token-falso)"))
+        when(sesionRepository.findByTokenHashAndActivaTrue("HASH(token-falso)"))
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> loginService.validarSesion("token-falso"))
                 .isInstanceOfSatisfying(NegocioException.class, ex -> assertThat(ex.getError()).isEqualTo(CatalogoError.TOKEN_INVALIDO));
+    }
+
+    @Test
+    void cerrarSesion_desactivaLaSesionDeEseToken() {
+        Sesion sesion = new Sesion();
+        sesion.setLoginId(1);
+        sesion.setActiva(true);
+        when(cifradoService.hashParaBusqueda("token-123")).thenReturn("HASH(token-123)");
+        when(sesionRepository.findByTokenHashAndActivaTrue("HASH(token-123)")).thenReturn(Optional.of(sesion));
+
+        loginService.cerrarSesion("token-123");
+
+        assertThat(sesion.getActiva()).isFalse();
+        org.mockito.Mockito.verify(sesionRepository).save(sesion);
+    }
+
+    @Test
+    void cerrarSesion_tokenQueNoExiste_noHaceNada() {
+        when(cifradoService.hashParaBusqueda("x")).thenReturn("HASH(x)");
+        when(sesionRepository.findByTokenHashAndActivaTrue("HASH(x)")).thenReturn(Optional.empty());
+
+        loginService.cerrarSesion("x");
+
+        org.mockito.Mockito.verify(sesionRepository, org.mockito.Mockito.never()).save(any());
     }
 }

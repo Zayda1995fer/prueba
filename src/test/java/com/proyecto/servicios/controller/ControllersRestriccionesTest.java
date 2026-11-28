@@ -16,7 +16,7 @@ class ControllersRestriccionesTest {
 
     @ParameterizedTest
     @ValueSource(classes = {ClienteController.class, CuentaController.class, LoginController.class,
-            PagoController.class, NacionalidadController.class, PersonaController.class, ProductController.class})
+            PagoController.class, NacionalidadController.class, PersonaController.class, CatalogoController.class})
     void sinPathVariableNiRequestParam(Class<?> controller) {
         for (Method m : controller.getDeclaredMethods()) {
             if (!Modifier.isPublic(m.getModifiers())) {

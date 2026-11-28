@@ -44,12 +44,15 @@ class DobleFactorServiceImplTest {
     private ClienteRepository clienteRepository;
     @Mock
     private CifradoService cifradoService;
+    @Mock
+    private com.proyecto.servicios.service.NotificacionService notificacionService;
 
     private DobleFactorServiceImpl servicio;
 
     @BeforeEach
     void setUp() {
-        servicio = new DobleFactorServiceImpl(codigoRepository, cuentaRepository, clienteRepository, cifradoService);
+        servicio = new DobleFactorServiceImpl(codigoRepository, cuentaRepository, clienteRepository, cifradoService,
+                notificacionService);
         ReflectionTestUtils.setField(servicio, "vigenciaMinutos", 5);
         ReflectionTestUtils.setField(servicio, "maxIntentos", 3);
         ReflectionTestUtils.setField(servicio, "devolverCodigo", true);

@@ -65,6 +65,30 @@ public class NotificacionServiceImpl implements NotificacionService {
         }
     }
 
+    @Override
+    public boolean enviarCodigo2fa(String correo, String nombreCliente, String codigo, int vigenciaMinutos) {
+        if (!activo) {
+            return false;
+        }
+        try {
+            SimpleMailMessage mensaje = new SimpleMailMessage();
+            mensaje.setFrom(remitente);
+            mensaje.setTo(correo);
+            mensaje.setSubject("Tu código para autorizar el pago");
+            mensaje.setText(String.format(Locale.US,
+                    "Hola %s,%n%nTu código de verificación es: %s%n%n"
+                            + "Vence en %d minutos. No lo compartas con nadie.%n"
+                            + "Si no estás haciendo un pago, ignora este mensaje.",
+                    nombreCliente, codigo, vigenciaMinutos));
+            mailSender.send(mensaje);
+            log.info("Código 2FA enviado por correo");
+            return true;
+        } catch (Exception e) {
+            log.error("No fue posible enviar el código 2FA ({})", e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
     private String terminacion(String numeroCuenta) {
         return numeroCuenta.length() <= 4 ? numeroCuenta : numeroCuenta.substring(numeroCuenta.length() - 4);
     }

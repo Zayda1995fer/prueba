@@ -26,33 +26,48 @@ public class ValidadorPago {
     }
 
     public ProductoPago validar(PagoRequest request) {
-        ProductoPago producto = productoRepository.findById(request.getIdProducto())
-                .filter(p -> Boolean.TRUE.equals(p.getActivo()))
-                .orElseThrow(() -> new NegocioException(CatalogoError.PRODUCTO_PAGO_NO_ENCONTRADO,
-                        request.getIdProducto()));
-        if (!producto.getIdServicio().equals(request.getIdServicio())) {
-            throw new NegocioException(CatalogoError.SERVICIO_NO_COINCIDE, request.getIdProducto());
-        }
-        validarDestino(producto, request);
+        ProductoPago producto = validarProductoYDestino(request.getIdServicio(), request.getIdProducto(),
+                request.getTelefono(), request.getReferencia());
         validarMonto(producto, request.getMonto());
         return producto;
     }
 
+    /** Producto activo, del servicio indicado, con el destino (teléfono o referencia) que pide. */
+    public ProductoPago validarProductoYDestino(Integer idServicio, Integer idProducto, Long telefono,
+                                               String referencia) {
+        ProductoPago producto = productoRepository.findById(idProducto)
+                .filter(p -> Boolean.TRUE.equals(p.getActivo()))
+                .orElseThrow(() -> new NegocioException(CatalogoError.PRODUCTO_PAGO_NO_ENCONTRADO, idProducto));
+        if (!producto.getIdServicio().equals(idServicio)) {
+            throw new NegocioException(CatalogoError.SERVICIO_NO_COINCIDE, idProducto);
+        }
+        validarDestino(producto, telefono, referencia);
+        return producto;
+    }
+
     /** Teléfono o referencia, según lo que pida el producto; el otro debe venir vacío. */
-    private void validarDestino(ProductoPago producto, PagoRequest request) {
+    private void validarDestino(ProductoPago producto, Long telefono, String referencia) {
         boolean pideTelefono = ProductoPago.DESTINO_TELEFONO.equals(producto.getTipoDestino());
-        if (pideTelefono) {
-            if (request.getReferencia() != null) {
+        if (ProductoPago.DESTINO_NINGUNO.equals(producto.getTipoDestino())) {
+            // Tarjetas de regalo y pines: no llevan teléfono ni referencia
+            if (telefono != null) {
+                throw new NegocioException(CatalogoError.PAGO_NO_ACEPTA_TELEFONO);
+            }
+            if (referencia != null) {
                 throw new NegocioException(CatalogoError.PAGO_NO_ACEPTA_REFERENCIA);
             }
-            if (request.getTelefono() == null) {
+        } else if (pideTelefono) {
+            if (referencia != null) {
+                throw new NegocioException(CatalogoError.PAGO_NO_ACEPTA_REFERENCIA);
+            }
+            if (telefono == null) {
                 throw new NegocioException(CatalogoError.PAGO_REQUIERE_TELEFONO);
             }
         } else {
-            if (request.getTelefono() != null) {
+            if (telefono != null) {
                 throw new NegocioException(CatalogoError.PAGO_NO_ACEPTA_TELEFONO);
             }
-            if (request.getReferencia() == null) {
+            if (referencia == null) {
                 throw new NegocioException(CatalogoError.PAGO_REQUIERE_REFERENCIA);
             }
         }
@@ -98,8 +113,14 @@ public class ValidadorPago {
 
     /** El destino que viaja al proveedor: el teléfono o la referencia, el que corresponda. */
     public static String destinoDe(PagoRequest request) {
-        return request.getTelefono() != null ? String.valueOf(request.getTelefono()) : request.getReferencia();
+        if (request.getTelefono() != null) {
+            return String.valueOf(request.getTelefono());
+        }
+        return request.getReferencia() != null ? request.getReferencia() : SIN_DESTINO;
     }
+
+    /** Destino que se guarda para productos que no piden teléfono ni referencia. */
+    public static final String SIN_DESTINO = "SIN_DESTINO";
 
     /** Enmascara un destino para mostrarlo o registrarlo: solo se ven los últimos 4 caracteres. */
     public static String enmascarar(String destino) {

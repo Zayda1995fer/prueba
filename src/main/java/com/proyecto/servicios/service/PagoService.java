@@ -11,4 +11,7 @@ public interface PagoService {
 
     /** Estado actual de un pago del cliente, por su id de solicitud. */
     PagoResponse consultarPago(PagoConsultaRequest request, Integer clienteAutenticado);
+
+    /** Pagos del cliente autenticado, del más reciente al más antiguo. */
+    java.util.List<PagoResponse> historial(Integer clienteAutenticado);
 }

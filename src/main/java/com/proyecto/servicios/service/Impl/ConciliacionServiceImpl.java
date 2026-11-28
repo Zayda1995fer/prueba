@@ -29,7 +29,7 @@ public class ConciliacionServiceImpl implements ConciliacionService {
     @Value("${app.pagos.conciliacion.activa:true}")
     private boolean activa;
 
-    /** Tiempo mínimo desde el último movimiento antes de consultar (debe ser mayor al timeout de Feign). */
+    /** Tiempo mínimo desde el último movimiento antes de consultar (GestoPago pide esperar al menos 62 s antes de confirmTx). */
     @Value("${app.pagos.conciliacion.espera-segundos:120}")
     private int esperaSegundos;
 

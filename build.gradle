@@ -24,7 +24,6 @@ repositories {
 dependencies {
     //Spring Framework
     implementation 'org.springframework.cloud:spring-cloud-config-client:4.1.4'
-    implementation 'org.springframework.cloud:spring-cloud-starter-openfeign:4.1.4'
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
@@ -102,6 +101,14 @@ test {
     useJUnitPlatform()
     // Al terminar las pruebas se genera el reporte de cobertura que lee Sonar
     finalizedBy jacocoTestReport
+}
+
+// En Windows se usan los certificados del sistema (antivirus como Avast inspeccionan HTTPS
+// y Java no confía en su certificado). En Render (Linux) no aplica.
+bootRun {
+    if (System.getProperty('os.name').toLowerCase().contains('windows')) {
+        jvmArgs '-Djavax.net.ssl.trustStoreType=Windows-ROOT'
+    }
 }
 
 springBoot {

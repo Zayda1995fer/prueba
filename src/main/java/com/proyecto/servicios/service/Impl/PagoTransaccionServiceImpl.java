@@ -56,6 +56,10 @@ public class PagoTransaccionServiceImpl implements PagoTransaccionService {
     @Value("${app.pagos.conciliacion.max-intentos:10}")
     private int maxIntentosConciliacion;
 
+    /** Sucursal o unidad comercial que se reporta a GestoPago (3 a 25 caracteres). */
+    @Value("${gestopago.tx.unidad:GESTOPAGO-APP}")
+    private String unidad = "GESTOPAGO-APP";
+
     public PagoTransaccionServiceImpl(ClienteRepository clienteRepository, CuentaRepository cuentaRepository,
                                       PagoRepository pagoRepository, ProductoPagoRepository productoRepository,
                                       DobleFactorService dobleFactorService, NotificacionService notificacionService) {
@@ -123,6 +127,11 @@ public class PagoTransaccionServiceImpl implements PagoTransaccionService {
         Pago pago = new Pago();
         pago.setIdSolicitud(idSolicitud);
         pago.setReferenciaProveedor(UUID.randomUUID().toString().replace("-", ""));
+        String upc = PayloadTxGestoPago.nuevoUpc();
+        pago.setUpc(upc);
+        pago.setPayloadTx(GestoPagoGatewayImpl.aJson(
+                PayloadTxGestoPago.construir(producto, destino, monto, upc, unidad, ZONA_HORARIA)));
+        pago.setComision(producto.getComision() != null ? producto.getComision() : BigDecimal.ZERO);
         pago.setHuellaSolicitud(huella);
         pago.setCuentaId(cuenta.getId());
         pago.setClienteId(cliente.getId());
@@ -165,6 +174,9 @@ public class PagoTransaccionServiceImpl implements PagoTransaccionService {
         pago.setEstatus(Pago.ESTATUS_EXITOSO);
         pago.setFolioTransaccion(resultado.getFolio());
         pago.setCodigoRespuesta(resultado.getCodigo());
+        pago.setIdTx(resultado.getIdTx());
+        pago.setPin(resultado.getPin());
+        pago.setMensajeProveedor(resultado.getMensaje());
         log.info("Pago={} confirmado por el proveedor", pago.getId());
         avisarAlCliente(pago);
     }
@@ -180,11 +192,15 @@ public class PagoTransaccionServiceImpl implements PagoTransaccionService {
         }
         pago.setEstatus(Pago.ESTATUS_RECHAZADO);
         pago.setCodigoRespuesta(resultado.getCodigo());
+        pago.setMensajeProveedor(resultado.getMensaje());
         log.info("Pago={} rechazado por el proveedor ({}), saldo reintegrado", pago.getId(), resultado.getCodigo());
     }
 
     private void dejarPorConciliar(Pago pago, ResultadoGestoPago resultado, boolean desdeConciliacion) {
         pago.setCodigoRespuesta(resultado.getCodigo());
+        if (resultado.getMensaje() != null) {
+            pago.setMensajeProveedor(resultado.getMensaje());
+        }
         if (desdeConciliacion) {
             pago.setIntentosConciliacion(pago.getIntentosConciliacion() + 1);
         }

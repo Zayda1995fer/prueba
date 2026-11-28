@@ -17,25 +17,46 @@ public final class ResultadoGestoPago {
 
     private final Tipo tipo;
     private final String codigo;
+    /** NUM_AUTORIZACION de GestoPago. */
     private final String folio;
+    private final String idTx;
+    private final String pin;
+    /** Texto que devolvió el proveedor (p. ej. "Saldo insuficiente"). */
+    private final String mensaje;
     private final CatalogoError error;
 
-    private ResultadoGestoPago(Tipo tipo, String codigo, String folio, CatalogoError error) {
+    private ResultadoGestoPago(Tipo tipo, String codigo, String folio, String idTx, String pin, String mensaje,
+                               CatalogoError error) {
         this.tipo = tipo;
         this.codigo = codigo;
         this.folio = folio;
+        this.idTx = idTx;
+        this.pin = pin;
+        this.mensaje = mensaje;
         this.error = error;
     }
 
     public static ResultadoGestoPago exitoso(String codigo, String folio) {
-        return new ResultadoGestoPago(Tipo.EXITOSO, codigo, folio, null);
+        return exitoso(codigo, folio, null, null, null);
+    }
+
+    public static ResultadoGestoPago exitoso(String codigo, String folio, String idTx, String pin, String mensaje) {
+        return new ResultadoGestoPago(Tipo.EXITOSO, codigo, folio, idTx, pin, mensaje, null);
     }
 
     public static ResultadoGestoPago rechazado(String codigo, CatalogoError error) {
-        return new ResultadoGestoPago(Tipo.RECHAZADO, codigo, null, error);
+        return rechazado(codigo, error, null);
+    }
+
+    public static ResultadoGestoPago rechazado(String codigo, CatalogoError error, String mensaje) {
+        return new ResultadoGestoPago(Tipo.RECHAZADO, codigo, null, null, null, mensaje, error);
     }
 
     public static ResultadoGestoPago indeterminado(String codigo) {
-        return new ResultadoGestoPago(Tipo.INDETERMINADO, codigo, null, null);
+        return indeterminado(codigo, null);
+    }
+
+    public static ResultadoGestoPago indeterminado(String codigo, String mensaje) {
+        return new ResultadoGestoPago(Tipo.INDETERMINADO, codigo, null, null, null, mensaje, null);
     }
 }

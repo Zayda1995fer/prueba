@@ -81,6 +81,27 @@ public class Pago {
     @Column(name = "saldo_reintegrado", nullable = false)
     private Boolean saldoReintegrado = false;
 
+    /** Identificador único que exige GestoPago (máx. 15 caracteres). */
+    @Column(name = "upc", updatable = false)
+    private String upc;
+
+    /** JSON enviado a sendTx; confirmTx debe mandarse con exactamente los mismos datos. */
+    @Column(name = "payload_tx", columnDefinition = "TEXT")
+    private String payloadTx;
+
+    @Column(name = "id_tx")
+    private String idTx;
+
+    /** PIN de tarjetas de regalo / entretenimiento (solo si el proveedor lo entrega). */
+    @Column(name = "pin")
+    private String pin;
+
+    @Column(name = "mensaje_proveedor")
+    private String mensajeProveedor;
+
+    @Column(name = "comision", nullable = false)
+    private BigDecimal comision = BigDecimal.ZERO;
+
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion;
 

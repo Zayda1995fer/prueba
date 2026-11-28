@@ -7,6 +7,7 @@ import com.proyecto.servicios.model.onboarding.LoginRegistroRequest;
 import com.proyecto.servicios.model.onboarding.LoginRequest;
 import com.proyecto.servicios.repositorys.onboarding.ClienteRepository;
 import com.proyecto.servicios.repositorys.onboarding.DatosBiometricosLoginRepository;
+import com.proyecto.servicios.repositorys.onboarding.SesionRepository;
 import com.proyecto.servicios.repositorys.onboarding.LoginRepository;
 import com.proyecto.servicios.service.CifradoService;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +32,8 @@ class LoginServiceLimitesTest {
     @Mock
     private DatosBiometricosLoginRepository datosBiometricosLoginRepository;
     @Mock
+    private SesionRepository sesionRepository;
+    @Mock
     private ClienteRepository clienteRepository;
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -42,7 +45,8 @@ class LoginServiceLimitesTest {
     @BeforeEach
     void setUp() {
         loginService = new LoginServiceImpl(
-                loginRepository, datosBiometricosLoginRepository, clienteRepository, passwordEncoder, cifradoService);
+                loginRepository, datosBiometricosLoginRepository, clienteRepository, passwordEncoder, cifradoService,
+                sesionRepository);
     }
 
     @Test

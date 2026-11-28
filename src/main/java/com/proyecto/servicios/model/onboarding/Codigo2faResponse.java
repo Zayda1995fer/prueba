@@ -15,4 +15,6 @@ public class Codigo2faResponse {
     private String codigo;
     private Integer vigenciaMinutos;
     private LocalDateTime fechaExpiracion;
+    /** true si el código se mandó al correo del cliente. */
+    private boolean enviadoPorCorreo;
 }

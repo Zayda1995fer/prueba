@@ -62,6 +62,8 @@ class PagoControllerTest {
     @Mock
     private DobleFactorService dobleFactorService;
     @Mock
+    private com.proyecto.servicios.service.ReferenciaService referenciaService;
+    @Mock
     private LoginService loginService;
 
     private final ObjectMapper escritor = new ObjectMapper().registerModule(new JavaTimeModule());
@@ -74,7 +76,7 @@ class PagoControllerTest {
         ObjectMapper estricto = WebConfig.crearMapperEstricto(new ObjectMapper().registerModule(new JavaTimeModule()));
         LocalValidatorFactoryBean validador = new LocalValidatorFactoryBean();
         validador.afterPropertiesSet();
-        mvc = MockMvcBuilders.standaloneSetup(new PagoController(pagoService, dobleFactorService))
+        mvc = MockMvcBuilders.standaloneSetup(new PagoController(pagoService, dobleFactorService, referenciaService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(estricto))
                 .setValidator(validador)
@@ -92,7 +94,7 @@ class PagoControllerTest {
 
     @Test
     void sinCabeceraDeSesion_respondeUnauthorizedYNoLlamaAlServicio() throws Exception {
-        MockMvc sinSesion = MockMvcBuilders.standaloneSetup(new PagoController(pagoService, dobleFactorService))
+        MockMvc sinSesion = MockMvcBuilders.standaloneSetup(new PagoController(pagoService, dobleFactorService, referenciaService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addInterceptors(new SesionInterceptor(loginService))
                 .build();
@@ -369,7 +371,7 @@ class PagoControllerTest {
         List<Method> endpoints = Arrays.stream(PagoController.class.getDeclaredMethods())
                 .filter(m -> m.isAnnotationPresent(PostMapping.class)).toList();
 
-        assertThat(endpoints).hasSize(3);   // pagar, consultar y solicitar código 2FA
+        assertThat(endpoints).hasSize(4);   // pagar, consultar, validar referencia y solicitar código 2FA
         for (Method endpoint : endpoints) {
             for (Parameter p : endpoint.getParameters()) {
                 assertThat(p.isAnnotationPresent(PathVariable.class)).isFalse();

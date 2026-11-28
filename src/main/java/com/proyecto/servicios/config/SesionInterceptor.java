@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
+import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import static com.proyecto.servicios.validation.ReglasValidacion.TOKEN_SESION;
@@ -37,6 +38,10 @@ public class SesionInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        // La consulta previa de CORS (OPTIONS) del navegador nunca lleva token
+        if (CorsUtils.isPreFlightRequest(request)) {
+            return true;
+        }
         String cabecera = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (cabecera == null || !cabecera.startsWith(PREFIJO)) {
             throw new NegocioException(CatalogoError.SESION_REQUERIDA);

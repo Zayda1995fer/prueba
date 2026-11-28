@@ -10,4 +10,7 @@ import lombok.Setter;
 public class LoginResponse {
     private String tokenSesion;
     private Integer duracionSesionMinutos;
+    private Integer idCliente;
+    private String usuario;
+    private String nombre;
 }

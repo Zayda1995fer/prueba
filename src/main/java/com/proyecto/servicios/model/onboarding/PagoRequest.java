@@ -48,8 +48,8 @@ public class PagoRequest {
     @TelefonoMexicano(campo = "El teléfono")
     private Long telefono;
 
-    @Pattern(regexp = "^[A-Za-z0-9]{5,30}$",
-            message = "La referencia debe tener entre 5 y 30 caracteres, solo letras y números")
+    @Pattern(regexp = ReferenciaValidacionRequest.PATRON_REFERENCIA,
+            message = ReferenciaValidacionRequest.MENSAJE_REFERENCIA)
     private String referencia;
 
     @NotNull(message = "El código de verificación (2FA) es obligatorio")
