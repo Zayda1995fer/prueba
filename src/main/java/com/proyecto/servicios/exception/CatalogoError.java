@@ -16,11 +16,15 @@ public enum CatalogoError {
     CLIENTE_CON_ACCESO(HttpStatus.CONFLICT, null, "El cliente ya cuenta con credenciales de acceso"),
     INTEGRIDAD_DATOS(HttpStatus.CONFLICT, null, "Los datos enviados ya existen o no cumplen una regla de integridad"),
 
-    // ---------------- Autenticación / sesión (401, 429) ----------------
+    // ---------------- Autenticación / sesión (401, 403, 429) ----------------
     CREDENCIALES_INVALIDAS(HttpStatus.UNAUTHORIZED, null, "Usuario o contraseña incorrectos"),
     ACCESO_INACTIVO(HttpStatus.UNAUTHORIZED, null, "El acceso se encuentra inactivo"),
     TOKEN_INVALIDO(HttpStatus.UNAUTHORIZED, null, "Token de sesión inválido"),
     SESION_EXPIRADA(HttpStatus.UNAUTHORIZED, null, "La sesión expiró por inactividad (límite de %s minutos)"),
+    SESION_REQUERIDA(HttpStatus.UNAUTHORIZED, null,
+            "Se requiere una sesión activa: envía la cabecera Authorization: Bearer <tokenSesion>"),
+    OPERACION_NO_AUTORIZADA(HttpStatus.FORBIDDEN, null,
+            "La sesión activa no está autorizada para operar con los datos indicados"),
     DEMASIADOS_INTENTOS(HttpStatus.TOO_MANY_REQUESTS, null, "Demasiados intentos fallidos. Intenta de nuevo en %s minuto(s)"),
 
     // ---------------- Reglas de negocio de Clientes / Login (400) ----------------
@@ -105,6 +109,16 @@ public enum CatalogoError {
             "El servicio de pagos no está disponible por el momento. No se realizó ningún cargo a tu cuenta"),
     GESTOPAGO_NO_DISPONIBLE(HttpStatus.BAD_GATEWAY, null,
             "El proveedor de pagos no pudo atender la solicitud. No se realizó ningún cargo a tu cuenta"),
+    PRODUCTOS_SIN_TOKEN(HttpStatus.SERVICE_UNAVAILABLE, null,
+            "No hay un token disponible para consultar el catálogo de productos"),
+    PRODUCTOS_CREDENCIALES_RECHAZADAS(HttpStatus.UNAUTHORIZED, null,
+            "El proveedor rechazó las credenciales para consultar el catálogo de productos"),
+    PRODUCTOS_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, null,
+            "El proveedor de productos no respondió a tiempo"),
+    PRODUCTOS_ERROR_PROVEEDOR(HttpStatus.BAD_GATEWAY, null,
+            "El proveedor de productos respondió con un error"),
+    PRODUCTOS_NO_DISPONIBLE(HttpStatus.SERVICE_UNAVAILABLE, null,
+            "El catálogo de productos no está disponible por el momento"),
     CABECERA_OBLIGATORIA(HttpStatus.BAD_REQUEST, null, "La cabecera '%s' es obligatoria"),
 
     // ---------------- Errores genéricos de la API (los usa GlobalExceptionHandler) ----------------

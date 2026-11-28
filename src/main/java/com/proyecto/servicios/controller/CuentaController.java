@@ -17,7 +17,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.util.List;
 
-
+/**
+ * Todas las rutas exigen sesión (SesionInterceptor) y solo muestran cuentas del cliente autenticado.
+ * El número de cuenta viaja en el body: sin @PathVariable ni @RequestParam.
+ */
 @RestController
 @RequestMapping(value = "/cuentas", produces = MediaType.APPLICATION_JSON_VALUE)
 public class CuentaController {

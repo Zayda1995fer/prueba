@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
-
 @Slf4j
 @Service
 public class GestoPagoGatewayImpl implements GestoPagoGateway {

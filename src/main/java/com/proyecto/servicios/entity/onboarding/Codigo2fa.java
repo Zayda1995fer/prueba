@@ -21,7 +21,6 @@ import java.time.ZoneId;
 public class Codigo2fa {
 
     private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Mexico_City");
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;

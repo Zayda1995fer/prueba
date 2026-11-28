@@ -3,7 +3,13 @@ package com.proyecto.servicios.model.gestopago;
 import com.proyecto.servicios.exception.CatalogoError;
 import lombok.Getter;
 
-
+/**
+ * Lo que sabemos de una operación después de hablar con GestoPago.
+ * La diferencia entre RECHAZADO e INDETERMINADO es la base de todo el flujo:
+ *  - RECHAZADO: el proveedor confirmó que NO aplicó el pago → se devuelve el saldo.
+ *  - INDETERMINADO: no sabemos si lo aplicó (timeout, error 5xx...) → el saldo se queda
+ *    retenido hasta conciliar; jamás se asume que falló.
+ */
 @Getter
 public final class ResultadoGestoPago {
 
