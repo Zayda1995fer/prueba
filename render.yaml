@@ -1,0 +1,59 @@
+# Blueprint de Render: crea el backend y la app web desde este repositorio.
+# Render > New > Blueprint > elegir el repo. Los valores "sync: false" se capturan en el panel
+# (nunca se escriben aquí). La base de datos va en Neon (ver docs/DESPLIEGUE.md).
+services:
+  - type: web
+    name: gestopago-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /catalogo
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USUARIO
+        sync: false
+      - key: DB_CLAVE
+        sync: false
+      # Llave AES-256 propia; Render genera un valor aleatorio de 256 bits en Base64
+      - key: APP_AES_KEY
+        generateValue: true
+      - key: GESTOPAGO_PASSWORD
+        sync: false
+      - key: GESTOPAGO_API_KEY
+        sync: false
+      - key: GESTOPAGO_AES_KEY
+        sync: false
+      - key: GESTOPAGO_AES_IV
+        sync: false
+      # URL de la app web (gestopago-web), para CORS
+      - key: CORS_ORIGENES
+        sync: false
+      - key: SALDO_INICIAL
+        value: "5000.00"
+      - key: SESION_MINUTOS
+        value: "15"
+      # Solo para la demostración: muestra el código 2FA en pantalla. Con correo configurado, poner false
+      - key: PAGOS_2FA_DEVOLVER_CODIGO
+        value: "true"
+      - key: NOTIFICACIONES_ACTIVO
+        value: "false"
+
+  - type: web
+    name: gestopago-web
+    runtime: static
+    rootDir: app
+    # Render no trae Flutter: se descarga la versión estable y se compila la web
+    buildCommand: >-
+      git clone https://github.com/flutter/flutter.git --branch 3.47.2 --depth 1 "$HOME/flutter" &&
+      "$HOME/flutter/bin/flutter" config --no-analytics &&
+      "$HOME/flutter/bin/flutter" build web --release --dart-define=API_URL=$API_URL
+    staticPublishPath: build/web
+    envVars:
+      # URL del backend, por ejemplo https://gestopago-backend.onrender.com
+      - key: API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

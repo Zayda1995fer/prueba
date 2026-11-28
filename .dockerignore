@@ -1,0 +1,11 @@
+# Solo se necesita el backend para la imagen de Render
+app/
+.git/
+.gradle/
+build/
+.idea/
+.vscode/
+.claude/
+*.log
+.env
+*.env
