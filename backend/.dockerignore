@@ -1,0 +1,9 @@
+# Lo que NO entra a la imagen del backend (el contexto es la carpeta backend/)
+.gradle/
+build/
+.idea/
+.vscode/
+*.log
+.env
+*.env
+!.env.example

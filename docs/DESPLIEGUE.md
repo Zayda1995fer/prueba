@@ -22,7 +22,7 @@ en las dos con las mismas credenciales y ve el mismo historial.
    - `DB_USUARIO` → el usuario (p. ej. `neondb_owner`)
    - `DB_CLAVE` → la contraseña
 3. No tienes que crear tablas: al arrancar, el backend ejecuta las migraciones de Flyway
-   (`src/main/resources/db/migration`) y carga los 903 productos del catálogo.
+   (`backend/src/main/resources/db/migration`) y carga los 903 productos del catálogo.
 
 ## 2. Backend y web en Render
 
@@ -64,27 +64,27 @@ GestoPago **solo acepta peticiones de IPs registradas**. Si la IP del servidor n
 ## 4. APK
 
 ```bash
-cd app
+cd frontend
 flutter build apk --release --dart-define=API_URL=https://gestopago-backend.onrender.com
 ```
 
-El archivo queda en `app/build/app/outputs/flutter-apk/app-release.apk`. Súbelo como entrega
+El archivo queda en `frontend/build/app/outputs/flutter-apk/app-release.apk`. Súbelo como entrega
 (o en un *Release* de GitHub) y se instala en cualquier Android (permitir "orígenes desconocidos").
 
 ## 5. Correr todo en tu computadora
 
 ```bash
 # Backend (variables en tu .env o en IntelliJ)
-./gradlew bootRun
+cd backend && ./gradlew bootRun
 # App web apuntando a tu backend local
-cd app && flutter run -d chrome --dart-define=API_URL=http://localhost:8081
+cd frontend && flutter run -d chrome --dart-define=API_URL=http://localhost:8081
 # App en el emulador de Android (10.0.2.2 = tu computadora)
-cd app && flutter run --dart-define=API_URL=http://10.0.2.2:8081
+cd frontend && flutter run --dart-define=API_URL=http://10.0.2.2:8081
 ```
 
 ## 6. SonarQube Cloud (cobertura)
 
 ```bash
 setx SONAR_TOKEN "tu_token"      # una sola vez, en una terminal nueva
-./gradlew clean test jacocoTestReport sonar
+cd backend && ./gradlew clean test jacocoTestReport sonar
 ```

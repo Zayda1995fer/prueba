@@ -24,7 +24,7 @@
 | Seguridad | `config.SesionInterceptor`, `WebConfig` | Exige `Authorization: Bearer <tokenSesion>` en `/pagos/**` y `/cuentas/**`; CORS para la web. |
 | Servicios | `service.Impl` | Reglas de negocio: login, catálogo, validación de referencia, pago, conciliación. |
 | Cliente GestoPago | `client` | HTTP, cifrado AES-256-CBC del payload, lectura del XML y bitácora. |
-| Persistencia | `entity`, `repositorys` | JPA sobre PostgreSQL; esquema versionado con Flyway (`db/migration`). |
+| Persistencia | `entity`, `repositorys` | JPA sobre PostgreSQL; esquema versionado con Flyway (`backend/src/main/resources/db/migration`). |
 | Errores | `exception` | `CatalogoError` + `GlobalExceptionHandler`: respuesta JSON uniforme con código HTTP correcto. |
 
 ### Endpoints
@@ -78,7 +78,7 @@ Nunca se muestra un pago como exitoso sin la confirmación del proveedor.
 - Contraseñas con BCrypt; token de sesión aleatorio, en BD solo su hash; expira por inactividad (15 min).
 - Sesión por dispositivo (tabla `sesiones`) y cierre de sesión que la invalida en el servidor.
 - El `idUser` del body se compara con el de la sesión (403 si no coinciden).
-- Secretos solo en variables de entorno (`.env.example` documenta cuáles); token de GestoPago cifrado en BD.
+- Secretos solo en variables de entorno (`backend/.env.example` documenta cuáles); token de GestoPago cifrado en BD.
 - XML leído con DTD/entidades externas deshabilitadas (sin XXE). Logs sin tokens, contraseñas ni referencias.
 - **Bitácora** (`gestopago_bitacora`) de cada petición y respuesta con GestoPago, como exige el proveedor.
 

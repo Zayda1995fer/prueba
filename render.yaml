@@ -6,6 +6,7 @@ services:
     name: gestopago-backend
     runtime: docker
     plan: free
+    rootDir: backend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /catalogo
     envVars:
@@ -42,7 +43,7 @@ services:
   - type: web
     name: gestopago-web
     runtime: static
-    rootDir: app
+    rootDir: frontend
     # Render no trae Flutter: se descarga la versión estable y se compila la web
     buildCommand: >-
       git clone https://github.com/flutter/flutter.git --branch 3.47.2 --depth 1 "$HOME/flutter" &&
