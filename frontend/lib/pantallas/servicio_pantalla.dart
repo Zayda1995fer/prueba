@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../core/api_excepcion.dart';
 import '../core/formato.dart';
+import '../core/validaciones.dart';
 import '../estado/sesion_estado.dart';
 import '../modelos/modelos.dart';
 import '../servicios/servicios_api.dart';
@@ -65,13 +66,10 @@ class _ServicioPantallaState extends State<ServicioPantalla> {
       });
 
   String? _validarDestino(String? v) {
-    final texto = (v ?? '').trim();
     if (_producto.tipoDestino == TipoDestino.telefono) {
-      return RegExp(r'^\d{10}$').hasMatch(texto) ? null : 'El teléfono debe tener 10 dígitos';
+      return Validaciones.telefono(v, etiqueta: 'El teléfono');
     }
-    return RegExp(r'^[A-Za-z0-9]{5,45}$').hasMatch(texto)
-        ? null
-        : 'La referencia lleva de 5 a 45 letras o números, sin espacios';
+    return Validaciones.referenciaValida(v);
   }
 
   String? _validarMonto(String? v) {

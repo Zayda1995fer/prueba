@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_excepcion.dart';
+import '../core/validaciones.dart';
 import '../estado/sesion_estado.dart';
 import '../modelos/modelos.dart';
 import '../ui/ondas.dart';
@@ -174,10 +175,10 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
               content: Form(
                 key: _formularios[0],
                 child: Column(children: [
-                  _campo('nombre', 'Nombre', formato: [_soloLetras]),
-                  _campo('segundoNombre', 'Segundo nombre (opcional)', formato: [_soloLetras], validar: (_) => null),
-                  _campo('apellidoPaterno', 'Apellido paterno', formato: [_soloLetras]),
-                  _campo('apellidoMaterno', 'Apellido materno', formato: [_soloLetras]),
+                  _campo('nombre', 'Nombre', formato: [_soloLetras], validar: (v) => Validaciones.nombre(v, 'El nombre')),
+                  _campo('segundoNombre', 'Segundo nombre (opcional)', formato: [_soloLetras], validar: (v) => Validaciones.nombre(v, 'El segundo nombre', obligatorio: false)),
+                  _campo('apellidoPaterno', 'Apellido paterno', formato: [_soloLetras], validar: (v) => Validaciones.nombre(v, 'El apellido paterno')),
+                  _campo('apellidoMaterno', 'Apellido materno', formato: [_soloLetras], validar: (v) => Validaciones.nombre(v, 'El apellido materno')),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.cake_outlined),
@@ -231,11 +232,11 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
                   _campo('curp', 'CURP',
                       formato: [...mayusculas, LengthLimitingTextInputFormatter(18)],
                       mayusculas: TextCapitalization.characters,
-                      validar: (v) => (v ?? '').trim().length == 18 ? null : 'La CURP tiene 18 caracteres'),
+                      validar: Validaciones.curpValida),
                   _campo('rfc', 'RFC con homoclave',
                       formato: [...mayusculas, LengthLimitingTextInputFormatter(13)],
                       mayusculas: TextCapitalization.characters,
-                      validar: (v) => (v ?? '').trim().length == 13 ? null : 'El RFC de persona física tiene 13 caracteres'),
+                      validar: Validaciones.rfcValido),
                 ]),
               ),
             ),
@@ -248,37 +249,35 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
                   _campo('correo', 'Correo electrónico',
                       teclado: TextInputType.emailAddress,
                       mayusculas: TextCapitalization.none,
-                      validar: (v) => RegExp(r'^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$').hasMatch((v ?? '').trim())
-                          ? null
-                          : 'Correo no válido'),
+                      validar: Validaciones.correoValido),
                   _campo('telefono', 'Teléfono celular (10 dígitos)',
                       teclado: TextInputType.phone,
                       formato: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
-                      validar: (v) => (v ?? '').length == 10 ? null : 'Deben ser 10 dígitos'),
-                  _campo('calle', 'Calle'),
+                      validar: (v) => Validaciones.telefono(v)),
+                  _campo('calle', 'Calle', validar: Validaciones.calleValida),
                   Row(children: [
-                    Expanded(child: _campo('numeroExterior', 'Núm. exterior', validar: (v) => _requerido(v, minimo: 1))),
+                    Expanded(child: _campo('numeroExterior', 'Núm. exterior', validar: Validaciones.numeroExterior)),
                     const SizedBox(width: 12),
-                    Expanded(child: _campo('numeroInterior', 'Núm. interior', validar: (_) => null)),
+                    Expanded(child: _campo('numeroInterior', 'Núm. interior', validar: Validaciones.numeroInterior)),
                   ]),
-                  _campo('colonia', 'Colonia'),
-                  _campo('municipio', 'Municipio o alcaldía'),
+                  _campo('colonia', 'Colonia', validar: Validaciones.coloniaValida),
+                  _campo('municipio', 'Municipio o alcaldía', validar: (v) => Validaciones.municipioEstado(v, 'El municipio')),
                   Row(children: [
-                    Expanded(child: _campo('estado', 'Estado')),
+                    Expanded(child: _campo('estado', 'Estado', validar: (v) => Validaciones.municipioEstado(v, 'El estado'))),
                     const SizedBox(width: 12),
                     Expanded(
                       child: _campo('cp', 'Código postal',
                           teclado: TextInputType.number,
                           formato: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
-                          validar: (v) => (v ?? '').length == 5 ? null : '5 dígitos'),
+                          validar: Validaciones.cp),
                     ),
                   ]),
-                  _campo('ocupacion', 'Ocupación', formato: [_soloLetras], validar: (v) => _requerido(v, minimo: 3)),
-                  _campo('empresa', 'Empresa o escuela'),
+                  _campo('ocupacion', 'Ocupación', formato: [_soloLetras], validar: Validaciones.ocupacion),
+                  _campo('empresa', 'Empresa o escuela', validar: Validaciones.empresaValida),
                   _campo('ingreso', 'Ingreso mensual',
                       teclado: const TextInputType.numberWithOptions(decimal: true),
                       formato: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,7}(\.\d{0,2})?'))],
-                      validar: (v) => (double.tryParse(v ?? '') ?? 0) > 0 ? null : 'Escribe un monto mayor a cero'),
+                      validar: Validaciones.ingreso),
                 ]),
               ),
             ),
@@ -292,7 +291,7 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
                       mayusculas: TextCapitalization.none,
                       ayuda: 'De 4 a 50 caracteres: letras, números y . _ -',
                       formato: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9._-]'))],
-                      validar: (v) => (v ?? '').length >= 4 ? null : 'Mínimo 4 caracteres'),
+                      validar: Validaciones.usuarioValido),
                   _campo('contrasena', 'Contraseña',
                       oculto: _ocultar,
                       mayusculas: TextCapitalization.none,
@@ -301,15 +300,7 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
                         icon: Icon(_ocultar ? Icons.visibility : Icons.visibility_off),
                         onPressed: () => setState(() => _ocultar = !_ocultar),
                       ),
-                      validar: (v) {
-                        final t = v ?? '';
-                        final segura = t.length >= 8 &&
-                            RegExp('[A-Z]').hasMatch(t) &&
-                            RegExp('[a-z]').hasMatch(t) &&
-                            RegExp('[0-9]').hasMatch(t) &&
-                            RegExp(r'[^A-Za-z0-9]').hasMatch(t);
-                        return segura ? null : 'La contraseña no cumple los requisitos';
-                      }),
+                      validar: (v) => Validaciones.contrasena(v, usuario: c('usuario').text)),
                   _campo('confirmar', 'Confirma la contraseña',
                       oculto: _ocultar,
                       mayusculas: TextCapitalization.none,
