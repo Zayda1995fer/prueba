@@ -27,6 +27,8 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
   String _estadoCivil = 'Soltero(a)';
   Nacionalidad? _nacionalidad;
   List<Nacionalidad> _nacionalidades = [];
+  bool _cargandoNac = true;
+  String? _errorNac;
   bool _ocultar = true;
 
   static const _estadosCiviles = ['Soltero(a)', 'Casado(a)', 'Divorciado(a)', 'Viudo(a)', 'Unión libre'];
@@ -37,13 +39,29 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
   @override
   void initState() {
     super.initState();
-    context.read<SesionEstado>().auth.nacionalidades().then((lista) {
+    _cargarNacionalidades();
+  }
+
+  Future<void> _cargarNacionalidades() async {
+    setState(() {
+      _cargandoNac = true;
+      _errorNac = null;
+    });
+    try {
+      final lista = await context.read<SesionEstado>().auth.nacionalidades();
       if (!mounted) return;
       setState(() {
         _nacionalidades = lista;
         _nacionalidad = lista.where((n) => n.nombre == 'Mexicana').firstOrNull ?? lista.firstOrNull;
+        _cargandoNac = false;
       });
-    }).catchError((_) {});
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _cargandoNac = false;
+        _errorNac = 'No se pudieron cargar las nacionalidades. Revisa tu internet y toca "Reintentar".';
+      });
+    }
   }
 
   @override
@@ -222,12 +240,29 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
                     ),
                   ]),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<Nacionalidad>(
-                    initialValue: _nacionalidad,
-                    decoration: const InputDecoration(labelText: 'Nacionalidad'),
-                    items: [for (final n in _nacionalidades) DropdownMenuItem(value: n, child: Text(n.nombre))],
-                    onChanged: (v) => setState(() => _nacionalidad = v),
-                  ),
+                  if (_cargandoNac)
+                    const ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+                      title: Text('Cargando nacionalidades...'),
+                    )
+                  else if (_errorNac != null)
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(_errorNac!, style: const TextStyle(color: Colors.red)),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _cargarNacionalidades,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Reintentar'),
+                      ),
+                    ])
+                  else
+                    DropdownButtonFormField<Nacionalidad>(
+                      initialValue: _nacionalidad,
+                      decoration: const InputDecoration(labelText: 'Nacionalidad'),
+                      items: [for (final n in _nacionalidades) DropdownMenuItem(value: n, child: Text(n.nombre))],
+                      onChanged: (v) => setState(() => _nacionalidad = v),
+                    ),
                   const SizedBox(height: 12),
                   _campo('curp', 'CURP',
                       formato: [...mayusculas, LengthLimitingTextInputFormatter(18)],

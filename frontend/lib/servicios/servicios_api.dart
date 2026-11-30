@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../config/configuracion.dart';
 import '../core/api_cliente.dart';
+import '../core/api_excepcion.dart';
 import '../modelos/modelos.dart';
 
 /// Inicio y cierre de sesión, y alta de usuarios.
@@ -28,8 +29,15 @@ class AuthServicio {
   }
 
   Future<List<Nacionalidad>> nacionalidades() async {
-    final json = await _api.get('/nacionalidades') as List;
-    return json.map((e) => Nacionalidad.fromJson(e as Map<String, dynamic>)).toList();
+    // El backend gratis de Render puede tardar ~50 s en "despertar": se espera más y se reintenta una vez
+    for (var intento = 0; ; intento++) {
+      try {
+        final json = await _api.get('/nacionalidades', espera: const Duration(seconds: 60)) as List;
+        return json.map((e) => Nacionalidad.fromJson(e as Map<String, dynamic>)).toList();
+      } on ApiExcepcion catch (e) {
+        if (intento >= 1 || !(e.sinConexion || e.tiempoAgotado)) rethrow;
+      }
+    }
   }
 
   /// Registra al cliente y le crea su acceso (usuario y contraseña). Devuelve el id del cliente.

@@ -246,4 +246,11 @@ class Nacionalidad {
 
   factory Nacionalidad.fromJson(Map<String, dynamic> json) =>
       Nacionalidad(Formato.entero(json['id'])!, json['nombre'] as String);
+
+  // Igualdad por id: el menú desplegable encuentra el valor elegido aunque la lista se recargue
+  @override
+  bool operator ==(Object other) => other is Nacionalidad && other.id == id;
+
+  @override
+  int get hashCode => id;
 }
