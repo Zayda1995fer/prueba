@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../config/configuracion.dart';
 import '../core/api_cliente.dart';
-import '../core/api_excepcion.dart';
 import '../modelos/modelos.dart';
 
 /// Inicio y cierre de sesión, y alta de usuarios.
@@ -29,14 +28,14 @@ class AuthServicio {
   }
 
   Future<List<Nacionalidad>> nacionalidades() async {
-    // El backend gratis de Render puede tardar ~50 s en "despertar": se espera más y se reintenta una vez
-    for (var intento = 0; ; intento++) {
-      try {
-        final json = await _api.get('/nacionalidades', espera: const Duration(seconds: 60)) as List;
-        return json.map((e) => Nacionalidad.fromJson(e as Map<String, dynamic>)).toList();
-      } on ApiExcepcion catch (e) {
-        if (intento >= 1 || !(e.sinConexion || e.tiempoAgotado)) rethrow;
-      }
+    // El backend gratis de Render puede tardar ~50 s en "despertar": se espera más.
+    // Si aun así falla, se usa el catálogo fijo para que el registro nunca se bloquee.
+    try {
+      final json = await _api.get('/nacionalidades', espera: const Duration(seconds: 60)) as List;
+      final lista = json.map((e) => Nacionalidad.fromJson(e as Map<String, dynamic>)).toList();
+      return lista.isEmpty ? Nacionalidad.respaldo : lista;
+    } catch (_) {
+      return Nacionalidad.respaldo;
     }
   }
 

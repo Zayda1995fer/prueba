@@ -247,6 +247,16 @@ class Nacionalidad {
   factory Nacionalidad.fromJson(Map<String, dynamic> json) =>
       Nacionalidad(Formato.entero(json['id'])!, json['nombre'] as String);
 
+  /// Catálogo fijo que siembra el backend (mismos id). Sirve de respaldo si la red falla,
+  /// para que el registro no se bloquee; el backend valida el id al enviar.
+  static const List<Nacionalidad> respaldo = [
+    Nacionalidad(1, 'Mexicana'), Nacionalidad(2, 'Estadounidense'), Nacionalidad(3, 'Canadiense'),
+    Nacionalidad(4, 'Española'), Nacionalidad(5, 'Francesa'), Nacionalidad(6, 'Alemana'),
+    Nacionalidad(7, 'Italiana'), Nacionalidad(8, 'Portuguesa'), Nacionalidad(9, 'Colombiana'),
+    Nacionalidad(10, 'Argentina'), Nacionalidad(11, 'Chilena'), Nacionalidad(12, 'Peruana'),
+    Nacionalidad(13, 'Brasileña'), Nacionalidad(14, 'Japonesa'), Nacionalidad(15, 'China'),
+  ];
+
   // Igualdad por id: el menú desplegable encuentra el valor elegido aunque la lista se recargue
   @override
   bool operator ==(Object other) => other is Nacionalidad && other.id == id;
