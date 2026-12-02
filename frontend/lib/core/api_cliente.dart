@@ -36,6 +36,14 @@ class ApiCliente {
           headers: _cabeceras, body: cuerpo == null ? null : jsonEncode(cuerpo)),
       espera);
 
+  /// Pide algo liviano y público para que el backend gratis (que se duerme) despierte mientras la persona escribe
+  /// su usuario. Nunca falla hacia afuera: si no responde, la petición real lo volverá a intentar.
+  Future<void> despertar() async {
+    try {
+      await get('/nacionalidades', espera: const Duration(seconds: 100));
+    } catch (_) {}
+  }
+
   Future<dynamic> put(String ruta, Object cuerpo) =>
       _enviar(() => _http.put(Uri.parse('$_baseUrl$ruta'), headers: _cabeceras, body: jsonEncode(cuerpo)), null);
 

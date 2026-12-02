@@ -16,8 +16,10 @@ class Configuracion {
   static String get apiUrl => _apiDefine.isEmpty ? backendProduccion : _apiDefine;
 
   /// Un pago puede tardar hasta ~65 s (GestoPago espera 62 s antes de responder "tiempo agotado").
-  static const Duration tiempoEsperaPago = Duration(seconds: 75);
-  static const Duration tiempoEspera = Duration(seconds: 30);
+  static const Duration tiempoEsperaPago = Duration(seconds: 90);
+
+  /// El backend gratis de Render se duerme y tarda ~50 s en despertar: la primera petición del día necesita margen.
+  static const Duration tiempoEspera = Duration(seconds: 90);
 
   static String logoServicio(int idServicio) => '$apiUrl/catalogo/logo/$idServicio';
 }

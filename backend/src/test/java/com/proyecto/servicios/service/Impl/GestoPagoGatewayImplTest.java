@@ -1,5 +1,6 @@
 package com.proyecto.servicios.service.Impl;
 
+import com.proyecto.servicios.client.ConfiguracionGestoPagoException;
 import com.proyecto.servicios.client.GestoPagoApi;
 import com.proyecto.servicios.client.GestoPagoApi.RespuestaHttp;
 import com.proyecto.servicios.entity.gestopago.GestoPagoToken;
@@ -350,5 +351,42 @@ class GestoPagoGatewayImplTest {
                 .hasMessageNotContaining("validIPS")
                 .extracting(e -> ((NegocioException) e).getError())
                 .isEqualTo(CatalogoError.GESTOPAGO_IP_NO_AUTORIZADA);
+    }
+
+    // ------------------------- claves de GestoPago sin configurar -------------------------
+
+    @Test
+    void envio_sinClavesDeCifrado_esRechazoLimpioYSeDevuelveElSaldo() {
+        conToken("tk");
+        when(api.enviarCifrado(any(), any(), any(), any()))
+                .thenThrow(new ConfiguracionGestoPagoException("falta GESTOPAGO_AES_KEY"));
+
+        ResultadoGestoPago r = gateway.enviarPago(pago, producto);
+
+        // No salió nada hacia el proveedor: no queda "por conciliar", se rechaza
+        assertThat(r.getTipo()).isEqualTo(ResultadoGestoPago.Tipo.RECHAZADO);
+        assertThat(r.getCodigo()).isEqualTo("CONFIGURACION");
+        assertThat(r.getError()).isEqualTo(CatalogoError.GESTOPAGO_NO_DISPONIBLE);
+    }
+
+    @Test
+    void confirmacion_sinClavesDeCifrado_noDecideNada() {
+        conToken("tk");
+        when(api.enviarCifrado(any(), any(), any(), any()))
+                .thenThrow(new ConfiguracionGestoPagoException("falta GESTOPAGO_AES_KEY"));
+
+        assertThat(gateway.consultarPago(pago).getTipo()).isEqualTo(ResultadoGestoPago.Tipo.INDETERMINADO);
+    }
+
+    @Test
+    void verificarReferencia_sinClavesDeCifrado_avisaQueElProveedorNoEstaDisponible() {
+        conToken("tk");
+        when(api.enviarCifrado(any(), any(), any(), any()))
+                .thenThrow(new ConfiguracionGestoPagoException("falta GESTOPAGO_AES_KEY"));
+
+        assertThatThrownBy(() -> gateway.verificarReferencia(108, 272, "5610440665"))
+                .isInstanceOf(NegocioException.class)
+                .extracting(e -> ((NegocioException) e).getError())
+                .isEqualTo(CatalogoError.GESTOPAGO_NO_DISPONIBLE);
     }
 }

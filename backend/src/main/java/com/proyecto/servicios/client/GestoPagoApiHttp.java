@@ -59,6 +59,9 @@ public class GestoPagoApiHttp implements GestoPagoApi {
     /** El token y los datos del pago solo viajan por canal cifrado. */
     @PostConstruct
     void validarTransporteSeguro() {
+        if (apiKey == null || apiKey.isBlank()) {
+            log.warn("GestoPago: falta GESTOPAGO_API_KEY (cabecera X-API-Key); el proveedor rechazará las peticiones");
+        }
         boolean local = url.startsWith("http://localhost") || url.startsWith("http://127.0.0.1");
         if (!url.startsWith("https://") && !local) {
             throw new IllegalStateException("La URL de GestoPago debe usar https");

@@ -39,13 +39,15 @@ class AuthServicio {
     }
   }
 
-  /// Registra al cliente y le crea su acceso (usuario y contraseña). Devuelve el id del cliente.
-  Future<int> registrar(Map<String, dynamic> cliente, String usuario, String contrasena) async {
+  /// Paso 1 del alta: registra al cliente. Devuelve su id.
+  Future<int> crearCliente(Map<String, dynamic> cliente) async {
     final respuesta = await _api.post('/clientes', cliente) as Map<String, dynamic>;
-    final idCliente = (respuesta['data'] as Map<String, dynamic>)['id'] as int;
-    await _api.post('/clientes/login', {'idCliente': idCliente, 'usuario': usuario.trim(), 'contrasena': contrasena});
-    return idCliente;
+    return (respuesta['data'] as Map<String, dynamic>)['id'] as int;
   }
+
+  /// Paso 2 del alta: crea el usuario y la contraseña. Se puede reintentar con el mismo id de cliente.
+  Future<void> crearAcceso(int idCliente, String usuario, String contrasena) =>
+      _api.post('/clientes/login', {'idCliente': idCliente, 'usuario': usuario.trim(), 'contrasena': contrasena});
 }
 
 class CatalogoServicio {

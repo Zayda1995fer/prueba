@@ -14,6 +14,7 @@ final navegador = GlobalKey<NavigatorState>();
 
 void main() {
   final api = ApiCliente();
+  api.despertar(); // sin await: despierta el backend mientras se muestra el login
   runApp(MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => SesionEstado(api)..restaurar()),

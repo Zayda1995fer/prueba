@@ -31,6 +31,10 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
   String? _errorNac;
   bool _ocultar = true;
 
+  /// Id del cliente ya creado en el paso 1 del alta. Si el paso 2 (usuario y contraseña) falla, se reintenta
+  /// solo ese paso: así no sale "CURP ya registrada" y la persona no queda atascada.
+  int? _idCliente;
+
   static const _estadosCiviles = ['Soltero(a)', 'Casado(a)', 'Divorciado(a)', 'Viudo(a)', 'Unión libre'];
   static final _soloLetras = FilteringTextInputFormatter.allow(RegExp(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' ]"));
 
@@ -122,15 +126,24 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
     }
     setState(() => _enviando = true);
     try {
-      await context.read<SesionEstado>().auth.registrar(_cliente(), c('usuario').text, c('contrasena').text);
+      final auth = context.read<SesionEstado>().auth;
+      _idCliente ??= await auth.crearCliente(_cliente());
+      await auth.crearAcceso(_idCliente!, c('usuario').text, c('contrasena').text);
       if (mounted) Navigator.pop(context, c('usuario').text.trim());
     } on ApiExcepcion catch (e) {
       if (mounted) {
+        // Se detiene el círculo de carga del botón antes de mostrar el aviso
+        setState(() => _enviando = false);
         await showDialog<void>(
           context: context,
           builder: (_) => AlertDialog(
             title: const Text('Revisa tus datos'),
-            content: SingleChildScrollView(child: Text(e.detalle)),
+            content: SingleChildScrollView(
+              child: Text(_idCliente == null
+                  ? e.detalle
+                  : '${e.detalle}\n\nTus datos personales ya se guardaron. '
+                      'Corrige el usuario o la contraseña y vuelve a presionar "Crear cuenta".'),
+            ),
             actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Entendido'))],
           ),
         );

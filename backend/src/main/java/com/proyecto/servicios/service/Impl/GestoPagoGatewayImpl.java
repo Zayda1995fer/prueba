@@ -2,6 +2,7 @@ package com.proyecto.servicios.service.Impl;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.proyecto.servicios.client.ConfiguracionGestoPagoException;
 import com.proyecto.servicios.client.GestoPagoApi;
 import com.proyecto.servicios.client.GestoPagoApi.RespuestaHttp;
 import com.proyecto.servicios.client.LectorXmlGestoPago;
@@ -94,7 +95,7 @@ public class GestoPagoGatewayImpl implements GestoPagoGateway {
         RespuestaHttp http;
         try {
             http = conToken(llamada).orElseThrow(() -> new NegocioException(CatalogoError.GESTOPAGO_SIN_TOKEN));
-        } catch (GestoPagoApi.SinRespuestaException e) {
+        } catch (GestoPagoApi.SinRespuestaException | ConfiguracionGestoPagoException e) {
             throw new NegocioException(CatalogoError.GESTOPAGO_NO_DISPONIBLE);
         }
         if (http.status() < 200 || http.status() >= 300) {
@@ -129,6 +130,11 @@ public class GestoPagoGatewayImpl implements GestoPagoGateway {
         } catch (GestoPagoApi.SinRespuestaException e) {
             log.error("Sin respuesta de GestoPago, pago={}: resultado desconocido", pagoId);
             return ResultadoGestoPago.indeterminado("SIN_RESPUESTA");
+        } catch (ConfiguracionGestoPagoException e) {
+            // Error de configuración del servidor: no salió nada hacia el proveedor, es seguro devolver el saldo
+            log.error("Pago={} no enviado: faltan las claves de GestoPago en el servidor", pagoId);
+            return esConsulta ? ResultadoGestoPago.indeterminado("CONFIGURACION")
+                    : ResultadoGestoPago.rechazado("CONFIGURACION", CatalogoError.GESTOPAGO_NO_DISPONIBLE);
         } catch (RuntimeException e) {
             log.error("Resultado desconocido del proveedor, pago={}, error={}", pagoId, e.getClass().getSimpleName());
             return ResultadoGestoPago.indeterminado("ERROR_" + e.getClass().getSimpleName());

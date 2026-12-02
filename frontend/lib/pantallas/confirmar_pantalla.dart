@@ -90,7 +90,7 @@ class _ConfirmarPantallaState extends State<ConfirmarPantalla> {
         } else {
           _avisoCodigo = r.porCorreo
               ? 'Te enviamos el código a tu correo. Vence en ${r.vigencia} minutos.'
-              : 'Código generado. Vence en ${r.vigencia} minutos.';
+              : 'No se pudo enviar el código: el servidor no tiene configurado el correo. Avisa al administrador.';
         }
       });
     } on ApiExcepcion catch (e) {

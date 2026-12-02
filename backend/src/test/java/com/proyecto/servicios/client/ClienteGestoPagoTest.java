@@ -46,7 +46,7 @@ class ClienteGestoPagoTest {
         CifradorGestoPago cifrador = new CifradorGestoPago("", null);
 
         assertThatThrownBy(() -> cifrador.cifrar("{}"))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(ConfiguracionGestoPagoException.class)
                 .hasMessageContaining("GESTOPAGO_AES_KEY");
     }
 

@@ -148,6 +148,12 @@ class _LoginPantallaState extends State<LoginPantalla> {
                                   child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                               : const Text('Entrar'),
                         ),
+                        if (_enviando)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 12),
+                            child: Text('Conectando... la primera vez del día puede tardar hasta un minuto.',
+                                textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Tema.oscuro2)),
+                          ),
                         const SizedBox(height: 16),
                         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                           const Text('¿No tienes cuenta?', style: TextStyle(color: Tema.oscuro)),
