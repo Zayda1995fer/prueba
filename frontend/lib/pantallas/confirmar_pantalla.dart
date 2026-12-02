@@ -8,7 +8,7 @@ import '../core/formato.dart';
 import '../estado/sesion_estado.dart';
 import '../modelos/modelos.dart';
 import '../servicios/servicios_api.dart';
-import '../ui/ondas.dart';
+import '../ui/cabecera.dart';
 import '../widgets/comunes.dart';
 import 'resultado_pantalla.dart';
 
@@ -162,8 +162,9 @@ class _ConfirmarPantallaState extends State<ConfirmarPantalla> {
     return PopScope(
       canPop: !_pagando,
       child: Scaffold(
-        appBar: appBarMorada('Confirmar pago'),
-        body: ContenidoCentrado(
+        appBar: appBarOscura('Confirmar pago'),
+        body: FondoApp(
+          child: ContenidoCentrado(
           child: _cargando
               ? const Center(child: CircularProgressIndicator())
               : _errorCuentas != null
@@ -265,6 +266,7 @@ class _ConfirmarPantallaState extends State<ConfirmarPantalla> {
                               textAlign: TextAlign.center),
                         ),
                     ]),
+          ),
         ),
       ),
     );

@@ -6,7 +6,7 @@ import '../core/api_excepcion.dart';
 import '../core/validaciones.dart';
 import '../estado/sesion_estado.dart';
 import '../modelos/modelos.dart';
-import '../ui/ondas.dart';
+import '../ui/cabecera.dart';
 import '../widgets/comunes.dart';
 
 /// Alta de cliente en 3 pasos. El mismo usuario sirve para la web y para el celular.
@@ -166,8 +166,9 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
   Widget build(BuildContext context) {
     final mayusculas = [FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')), _Mayusculas()];
     return Scaffold(
-      appBar: appBarMorada('Crear cuenta'),
-      body: ContenidoCentrado(
+      appBar: appBarOscura('Crear cuenta'),
+      body: FondoApp(
+        child: ContenidoCentrado(
         child: Stepper(
           currentStep: _paso,
           onStepContinue: _enviando ? null : _siguiente,
@@ -344,6 +345,7 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

@@ -7,8 +7,10 @@ import '../core/formato.dart';
 import '../estado/sesion_estado.dart';
 import '../modelos/modelos.dart';
 import '../servicios/servicios_api.dart';
-import '../ui/ondas.dart';
+import '../ui/cabecera.dart';
 import '../widgets/comunes.dart';
+import '../widgets/seguimiento.dart';
+import '../ui/tema.dart';
 
 /// Resultado de un pago o detalle de un pago del historial. Distingue exitoso, rechazado y
 /// pendiente: nunca muestra "exitoso" si el proveedor no lo confirmó.
@@ -103,8 +105,9 @@ class _ResultadoPantallaState extends State<ResultadoPantalla> {
     final idServicio = p?.idServicio ?? widget.idServicioRechazado ?? 0;
 
     return Scaffold(
-      appBar: appBarMorada(widget.desdeHistorial ? 'Detalle del pago' : 'Resultado'),
-      body: ContenidoCentrado(
+      appBar: appBarOscura(widget.desdeHistorial ? 'Detalle del pago' : 'Resultado'),
+      body: FondoApp(
+        child: ContenidoCentrado(
         child: ListView(padding: const EdgeInsets.all(16), children: [
           Card(
             color: fondo,
@@ -128,13 +131,24 @@ class _ResultadoPantallaState extends State<ResultadoPantalla> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const TituloSeccion('Seguimiento de tu pago'),
+                const SizedBox(height: 14),
+                SeguimientoPago(estado: _estado),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
               child: Column(children: [
                 Row(children: [
                   LogoServicio(idServicio: idServicio, nombre: servicio),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(servicio, style: estilo.titleMedium),
+                      Text(servicio, style: estilo.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: Tema.oscuro)),
                       Text(p?.producto ?? widget.productoRechazado ?? '', style: estilo.bodySmall),
                     ]),
                   ),
@@ -189,6 +203,7 @@ class _ResultadoPantallaState extends State<ResultadoPantalla> {
               child: const Text('Volver al inicio'),
             ),
         ]),
+        ),
       ),
     );
   }

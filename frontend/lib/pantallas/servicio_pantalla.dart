@@ -8,7 +8,7 @@ import '../core/validaciones.dart';
 import '../estado/sesion_estado.dart';
 import '../modelos/modelos.dart';
 import '../servicios/servicios_api.dart';
-import '../ui/ondas.dart';
+import '../ui/cabecera.dart';
 import '../ui/tema.dart';
 import '../widgets/comunes.dart';
 import 'confirmar_pantalla.dart';
@@ -130,17 +130,19 @@ class _ServicioPantallaState extends State<ServicioPantalla> {
     final estilo = Theme.of(context).textTheme;
     final esquema = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: appBarMorada(s.nombre),
-      body: ContenidoCentrado(
+      appBar: appBarOscura(s.nombre),
+      body: FondoApp(
+        child: ContenidoCentrado(
         child: Form(
           key: _formulario,
           child: ListView(padding: const EdgeInsets.all(16), children: [
-            Row(children: [
+            Tarjeta(
+              child: Row(children: [
               LogoServicio(idServicio: s.idServicio, nombre: s.nombre, tamano: 72),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(s.nombre, style: estilo.titleLarge),
+                  Text(s.nombre, style: estilo.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: Tema.oscuro)),
                   Text(s.categoria, style: estilo.bodyMedium?.copyWith(color: Colors.black54)),
                   if (s.verificaReferencia)
                     Text('La referencia se verifica con el proveedor',
@@ -148,21 +150,26 @@ class _ServicioPantallaState extends State<ServicioPantalla> {
                 ]),
               ),
             ]),
+            ),
             const SizedBox(height: 20),
-            Text('1. Elige el producto', style: estilo.titleMedium),
+            Text('1. Elige el producto', style: estilo.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: Tema.oscuro)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final p in s.productos)
                 ChoiceChip(
                   label: Text(p.montoFijo != null ? '${p.nombre} · ${Formato.moneda(p.montoFijo)}' : p.nombre),
                   selected: p.idProducto == _producto.idProducto,
+                  showCheckmark: false,
+                  selectedColor: Tema.oscuro,
+                  labelStyle: TextStyle(
+                      color: p.idProducto == _producto.idProducto ? Colors.white : Tema.oscuro,
+                      fontWeight: p.idProducto == _producto.idProducto ? FontWeight.bold : FontWeight.normal),
                   onSelected: (_) => _elegir(p),
                 ),
             ]),
             if ((_producto.leyenda ?? '').isNotEmpty) ...[
               const SizedBox(height: 12),
               Card(
-                color: esquema.surfaceContainerHighest,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -176,7 +183,7 @@ class _ServicioPantallaState extends State<ServicioPantalla> {
             const SizedBox(height: 20),
             if (_pideDestino) ...[
               Text(_producto.tipoDestino == TipoDestino.telefono ? '2. Número a recargar' : '2. Referencia de pago',
-                  style: estilo.titleMedium),
+                  style: estilo.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: Tema.oscuro)),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _destino,
@@ -210,7 +217,7 @@ class _ServicioPantallaState extends State<ServicioPantalla> {
               ],
               const SizedBox(height: 20),
             ],
-            Text(_pideDestino ? '3. Monto' : '2. Monto', style: estilo.titleMedium),
+            Text(_pideDestino ? '3. Monto' : '2. Monto', style: estilo.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: Tema.oscuro)),
             const SizedBox(height: 8),
             if (_montoLibre)
               TextFormField(
@@ -234,6 +241,7 @@ class _ServicioPantallaState extends State<ServicioPantalla> {
               label: Text(_listo ? 'Continuar' : 'Valida la referencia para continuar'),
             ),
           ]),
+        ),
         ),
       ),
     );

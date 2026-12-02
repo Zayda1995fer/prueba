@@ -6,7 +6,7 @@ import '../core/formato.dart';
 import '../estado/sesion_estado.dart';
 import '../modelos/modelos.dart';
 import '../servicios/servicios_api.dart';
-import '../ui/ondas.dart';
+import '../ui/cabecera.dart';
 import '../ui/tema.dart';
 import '../widgets/comunes.dart';
 import 'resultado_pantalla.dart';
@@ -47,30 +47,21 @@ class HistorialPantallaState extends State<HistorialPantalla> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(children: [
-      const FondoOndas(altura: 180),
-      SafeArea(
+    return FondoApp(
+      child: SafeArea(
         child: Column(children: [
           const Padding(
-            padding: EdgeInsets.fromLTRB(20, 14, 20, 16),
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text('Historial de pagos',
-                  style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                  style: TextStyle(color: Tema.oscuro, fontSize: 24, fontWeight: FontWeight.bold)),
             ),
           ),
-          Expanded(
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Tema.fondo,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: _cuerpo(),
-            ),
-          ),
+          Expanded(child: _cuerpo()),
         ]),
       ),
-    ]);
+    );
   }
 
   Widget _cuerpo() {
@@ -103,31 +94,39 @@ class _RenglonPago extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final estilo = Theme.of(context).textTheme;
-    final negativo = pago.estado == EstadoPago.exitoso || pago.estado == EstadoPago.pendiente;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: Tema.sombra),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        leading: LogoServicio(idServicio: pago.idServicio, nombre: pago.servicio, tamano: 46),
-        title: Text(pago.servicio, style: estilo.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(pago.producto, maxLines: 1, overflow: TextOverflow.ellipsis, style: estilo.bodySmall),
-          const SizedBox(height: 2),
-          Text(Formato.fecha(pago.fecha), style: estilo.bodySmall?.copyWith(color: Colors.black45)),
-        ]),
-        trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('${negativo ? '-' : ''}${Formato.moneda(pago.monto)}',
-              style: estilo.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold, color: negativo ? Tema.moradoOscuro : Tema.rojo)),
-          const SizedBox(height: 4),
-          EtiquetaEstado(pago.estado),
-        ]),
-        onTap: () async {
+    final cargo = pago.estado == EstadoPago.exitoso || pago.estado == EstadoPago.pendiente;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Tarjeta(
+        padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+        alTocar: () async {
           await Navigator.push(
               context, MaterialPageRoute(builder: (_) => ResultadoPantalla.pago(pago, desdeHistorial: true)));
           alVolver();
         },
+        child: Row(children: [
+          LogoServicio(idServicio: pago.idServicio, nombre: pago.servicio, tamano: 48),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(pago.servicio,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: estilo.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: Tema.oscuro)),
+              Text(pago.producto, maxLines: 1, overflow: TextOverflow.ellipsis, style: estilo.bodySmall),
+              const SizedBox(height: 2),
+              Text(Formato.fecha(pago.fecha), style: estilo.bodySmall?.copyWith(color: Colors.black54)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('${cargo ? '-' : ''}${Formato.moneda(pago.monto)}',
+                style: estilo.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold, color: cargo ? Tema.oscuro : Tema.rojo)),
+            const SizedBox(height: 6),
+            EtiquetaEstado(pago.estado),
+          ]),
+        ]),
       ),
     );
   }

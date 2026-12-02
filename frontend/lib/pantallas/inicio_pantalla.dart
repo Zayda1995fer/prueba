@@ -48,16 +48,19 @@ class _InicioPantallaState extends State<InicioPantalla> {
       bottomNavigationBar: ancho
           ? null
           : Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12)],
+              decoration: const BoxDecoration(
+                color: Tema.tarjeta,
+                border: Border(top: BorderSide(color: Tema.borde)),
               ),
               child: NavigationBarTheme(
                 data: NavigationBarThemeData(
-                  backgroundColor: Colors.white,
-                  indicatorColor: Tema.morado.withValues(alpha: 0.12),
-                  labelTextStyle: WidgetStateProperty.all(
-                      const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Tema.moradoOscuro)),
+                  backgroundColor: Tema.tarjeta,
+                  surfaceTintColor: Colors.transparent,
+                  indicatorColor: Tema.oscuro,
+                  labelTextStyle: WidgetStateProperty.resolveWith((estados) => TextStyle(
+                      fontSize: 12,
+                      fontWeight: estados.contains(WidgetState.selected) ? FontWeight.bold : FontWeight.w500,
+                      color: Tema.oscuro)),
                 ),
                 child: NavigationBar(
                   selectedIndex: _seccion,
@@ -66,8 +69,8 @@ class _InicioPantallaState extends State<InicioPantalla> {
                   destinations: [
                     for (final d in _destinos)
                       NavigationDestination(
-                          icon: Icon(d.$1, color: Colors.black45),
-                          selectedIcon: Icon(d.$2, color: Tema.morado),
+                          icon: Icon(d.$1, color: Tema.oscuro2),
+                          selectedIcon: Icon(d.$2, color: Colors.white),
                           label: d.$3),
                   ],
                 ),

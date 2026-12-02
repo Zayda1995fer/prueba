@@ -30,6 +30,9 @@ class CatalogoEstado extends ChangeNotifier {
 
   bool get vacio => _servicios.isEmpty;
 
+  /// Todos los servicios, sin filtros (para armar la fila de populares).
+  List<Servicio> get todos => _servicios;
+
   Future<void> cargar({bool forzar = false}) async {
     if (cargando || (!forzar && _servicios.isNotEmpty)) return;
     cargando = true;
