@@ -88,3 +88,28 @@ cd frontend && flutter run --dart-define=API_URL=http://10.0.2.2:8081
 setx SONAR_TOKEN "tu_token"      # una sola vez, en una terminal nueva
 cd backend && ./gradlew clean test jacocoTestReport sonar
 ```
+
+## 7. Correo con los datos de cada operación
+
+Cada pago le llega al usuario por correo con servicio, referencia (enmascarada), monto, folio, saldo y fecha, sea
+**exitoso**, **rechazado** (con el motivo y la aclaración de que no hubo cargo) o **pendiente** (y otro correo cuando
+se resuelve). El código 2FA también llega por correo.
+
+**Render gratis bloquea el SMTP** (puertos 25, 465 y 587), así que Gmail por SMTP no funciona desde el servidor.
+Se usa la API HTTPS de **Brevo** (gratis, 300 correos al día):
+
+1. Crea una cuenta en **brevo.com**.
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: agrega el correo que enviará los avisos
+   (puede ser un Gmail) y confírmalo con el enlace que te llega.
+3. **SMTP & API → API Keys → Generate a new API key** y cópiala.
+4. En Render → servicio del backend → **Environment**, agrega:
+
+   | Variable | Valor |
+   |---|---|
+   | `NOTIFICACIONES_ACTIVO` | `true` |
+   | `BREVO_API_KEY` | la llave del paso 3 |
+   | `MAIL_REMITENTE` | el correo verificado del paso 2 |
+
+5. **Save, rebuild, and deploy**. Con el correo activo se puede poner `PAGOS_2FA_DEVOLVER_CODIGO` en `false`.
+
+Si algo falla, el pago no se ve afectado: el error solo queda en los registros del backend.

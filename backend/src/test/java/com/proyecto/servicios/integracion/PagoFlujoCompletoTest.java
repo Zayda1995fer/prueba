@@ -18,6 +18,7 @@ import com.proyecto.servicios.repositorys.onboarding.ClienteRepository;
 import com.proyecto.servicios.repositorys.onboarding.CuentaRepository;
 import com.proyecto.servicios.repositorys.onboarding.PagoRepository;
 import com.proyecto.servicios.repositorys.onboarding.ProductoPagoRepository;
+import com.proyecto.servicios.model.notificacion.ResumenOperacion;
 import com.proyecto.servicios.service.DobleFactorService;
 import com.proyecto.servicios.service.GestoPagoTokenService;
 import com.proyecto.servicios.service.LoginService;
@@ -59,6 +60,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -302,7 +304,8 @@ class PagoFlujoCompletoTest {
 
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("1650.00");
         assertThat(unicoPago().getEstatus()).isEqualTo(Pago.ESTATUS_EXITOSO);
-        verify(notificacionService).notificarPago(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(notificacionService).notificarOperacion(argThat(r -> r.estado() == ResumenOperacion.Estado.EXITOSO
+                && "FOL-1".equals(r.folio()) && "ana@correo.com".equals(r.correo())));
     }
 
     @Test
@@ -351,7 +354,9 @@ class PagoFlujoCompletoTest {
 
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("2000.00");
         assertThat(unicoPago().getEstatus()).isEqualTo(Pago.ESTATUS_RECHAZADO);
-        verify(notificacionService, never()).notificarPago(any(), any(), any(), any(), any(), any(), any(), any());
+        // Una operación rechazada también se le avisa al cliente, con el saldo ya devuelto
+        verify(notificacionService).notificarOperacion(argThat(r -> r.estado() == ResumenOperacion.Estado.RECHAZADO
+                && r.saldoActual().compareTo(new BigDecimal("2000.00")) == 0 && "Texto del proveedor".equals(r.motivo())));
     }
 
     @Test

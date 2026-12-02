@@ -37,8 +37,13 @@ services:
       # Solo para la demostración: muestra el código 2FA en pantalla. Con correo configurado, poner false
       - key: PAGOS_2FA_DEVOLVER_CODIGO
         value: "true"
+      # Correo de cada operación (exitosa, rechazada o pendiente). Render bloquea el SMTP: se usa Brevo por HTTPS
       - key: NOTIFICACIONES_ACTIVO
-        value: "false"
+        value: "true"
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_REMITENTE
+        sync: false
 
   - type: web
     name: gestopago-web

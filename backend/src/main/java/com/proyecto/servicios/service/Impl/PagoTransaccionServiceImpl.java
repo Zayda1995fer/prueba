@@ -7,6 +7,8 @@ import com.proyecto.servicios.entity.onboarding.ProductoPago;
 import com.proyecto.servicios.exception.CatalogoError;
 import com.proyecto.servicios.exception.NegocioException;
 import com.proyecto.servicios.model.gestopago.ResultadoGestoPago;
+import com.proyecto.servicios.model.notificacion.ResumenOperacion;
+import com.proyecto.servicios.model.notificacion.ResumenOperacion.Estado;
 import com.proyecto.servicios.model.onboarding.PagoRequest;
 import com.proyecto.servicios.repositorys.onboarding.ClienteRepository;
 import com.proyecto.servicios.repositorys.onboarding.CuentaRepository;
@@ -178,7 +180,7 @@ public class PagoTransaccionServiceImpl implements PagoTransaccionService {
         pago.setPin(resultado.getPin());
         pago.setMensajeProveedor(resultado.getMensaje());
         log.info("Pago={} confirmado por el proveedor", pago.getId());
-        avisarAlCliente(pago);
+        avisarAlCliente(pago, Estado.EXITOSO);
     }
 
     private void rechazar(Pago pago, ResultadoGestoPago resultado) {
@@ -194,6 +196,7 @@ public class PagoTransaccionServiceImpl implements PagoTransaccionService {
         pago.setCodigoRespuesta(resultado.getCodigo());
         pago.setMensajeProveedor(resultado.getMensaje());
         log.info("Pago={} rechazado por el proveedor ({}), saldo reintegrado", pago.getId(), resultado.getCodigo());
+        avisarAlCliente(pago, Estado.RECHAZADO);
     }
 
     private void dejarPorConciliar(Pago pago, ResultadoGestoPago resultado, boolean desdeConciliacion) {
@@ -209,10 +212,15 @@ public class PagoTransaccionServiceImpl implements PagoTransaccionService {
             pago.setEstatus(Pago.ESTATUS_REVISION_MANUAL);
             log.error("Pago={} sin resolver tras {} consultas: requiere revisión manual",
                     pago.getId(), pago.getIntentosConciliacion());
+            avisarAlCliente(pago, Estado.EN_REVISION);
         } else {
             pago.setEstatus(Pago.ESTATUS_POR_CONCILIAR);
             log.warn("Pago={} sin resultado definitivo ({}): saldo retenido, queda por conciliar",
                     pago.getId(), resultado.getCodigo());
+            // Solo la primera vez: las consultas de conciliación repetidas no vuelven a mandar correo
+            if (!desdeConciliacion) {
+                avisarAlCliente(pago, Estado.PENDIENTE);
+            }
         }
     }
 
@@ -220,8 +228,8 @@ public class PagoTransaccionServiceImpl implements PagoTransaccionService {
     // Apoyo
     // ------------------------------------------------------------------
 
-    // El correo sale hasta que el pago quedó confirmado en la BD (después del commit)
-    private void avisarAlCliente(Pago pago) {
+    // El correo sale hasta que el resultado quedó guardado en la BD (después del commit)
+    private void avisarAlCliente(Pago pago, Estado estado) {
         Runnable envio = () -> {
             try {
                 Cliente cliente = clienteRepository.findById(pago.getClienteId()).orElse(null);
@@ -230,10 +238,19 @@ public class PagoTransaccionServiceImpl implements PagoTransaccionService {
                 if (cliente == null || cuenta == null || producto == null) {
                     return;
                 }
-                notificacionService.notificarPago(cliente.getCorreoElectronico(), cliente.getNombre(),
-                        cuenta.getNumeroCuenta(), producto.getNombre(), pago.getMonto(), cuenta.getSaldo(),
-                        pago.getFolioTransaccion(),
-                        pago.getFechaCreacion() != null ? pago.getFechaCreacion() : LocalDateTime.now(ZONA_HORARIA));
+                String numeroCuenta = cuenta.getNumeroCuenta();
+                String terminacion = numeroCuenta.length() <= 4
+                        ? numeroCuenta : numeroCuenta.substring(numeroCuenta.length() - 4);
+                boolean conDestino = pago.getDestino() != null && !ValidadorPago.SIN_DESTINO.equals(pago.getDestino());
+                String servicio = producto.getServicio() != null ? producto.getServicio() : producto.getNombre();
+                notificacionService.notificarOperacion(new ResumenOperacion(
+                        estado, cliente.getCorreoElectronico(), cliente.getNombre(), servicio, producto.getNombre(),
+                        conDestino ? ValidadorPago.enmascarar(pago.getDestino()) : null,
+                        pago.getMonto(), pago.getComision(), cuenta.getSaldo(), terminacion,
+                        pago.getFolioTransaccion(), pago.getIdTx(),
+                        estado == Estado.RECHAZADO ? pago.getMensajeProveedor() : null,
+                        pago.getIdSolicitud(),
+                        pago.getFechaCreacion() != null ? pago.getFechaCreacion() : LocalDateTime.now(ZONA_HORARIA)));
             } catch (Exception e) {
                 log.error("No fue posible preparar el aviso del pago={} ({})", pago.getId(), e.getClass().getSimpleName());
             }

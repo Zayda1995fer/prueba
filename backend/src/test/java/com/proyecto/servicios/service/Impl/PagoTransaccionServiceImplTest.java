@@ -7,6 +7,7 @@ import com.proyecto.servicios.entity.onboarding.ProductoPago;
 import com.proyecto.servicios.exception.CatalogoError;
 import com.proyecto.servicios.exception.NegocioException;
 import com.proyecto.servicios.model.gestopago.ResultadoGestoPago;
+import com.proyecto.servicios.model.notificacion.ResumenOperacion;
 import com.proyecto.servicios.model.onboarding.PagoRequest;
 import com.proyecto.servicios.repositorys.onboarding.ClienteRepository;
 import com.proyecto.servicios.repositorys.onboarding.CuentaRepository;
@@ -18,6 +19,7 @@ import com.proyecto.servicios.service.PagoTransaccionService.Reserva;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -291,9 +293,16 @@ class PagoTransaccionServiceImplTest {
         assertThat(resultado.getEstatus()).isEqualTo(Pago.ESTATUS_EXITOSO);
         assertThat(resultado.getFolioTransaccion()).isEqualTo("FOL-1");
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("1650.00");   // el saldo no se vuelve a tocar
-        verify(notificacionService).notificarPago(eq("ana@correo.com"), eq("Ana"), eq("1234567890"),
-                eq("Pago de luz (CFE)"), eq(new BigDecimal("350.00")), eq(new BigDecimal("1650.00")),
-                eq("FOL-1"), any());
+        ResumenOperacion resumen = resumenEnviado();
+        assertThat(resumen.estado()).isEqualTo(ResumenOperacion.Estado.EXITOSO);
+        assertThat(resumen.correo()).isEqualTo("ana@correo.com");
+        assertThat(resumen.nombreCliente()).isEqualTo("Ana");
+        assertThat(resumen.servicio()).isEqualTo("Pago de luz (CFE)");
+        assertThat(resumen.monto()).isEqualByComparingTo("350.00");
+        assertThat(resumen.saldoActual()).isEqualByComparingTo("1650.00");
+        assertThat(resumen.terminacionCuenta()).isEqualTo("7890");
+        assertThat(resumen.folio()).isEqualTo("FOL-1");
+        assertThat(resumen.motivo()).isNull();
     }
 
     @Test
@@ -311,7 +320,81 @@ class PagoTransaccionServiceImplTest {
         assertThat(resultado.getCodigoRespuesta()).isEqualTo("5");
         assertThat(resultado.getSaldoReintegrado()).isTrue();
         assertThat(cuenta.getSaldo()).isEqualByComparingTo("2000.00");
-        verify(notificacionService, never()).notificarPago(any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void registrarResultado_rechazado_avisaAlClienteConElMotivoYLaReferenciaEnmascarada() {
+        Pago pago = pagoEnCurso(Pago.ESTATUS_PENDIENTE);
+        pago.setDestino("ABC12345");
+        when(pagoRepository.buscarParaActualizar(7)).thenReturn(Optional.of(pago));
+        when(pagoRepository.save(pago)).thenReturn(pago);
+        clienteExiste(true);
+        Cuenta cuenta = cuenta("1650.00");
+        when(cuentaRepository.buscarPorIdParaActualizar(9)).thenReturn(Optional.of(cuenta));
+        when(cuentaRepository.findById(9)).thenReturn(Optional.of(cuenta));
+        when(productoRepository.findById(1)).thenReturn(Optional.of(luz()));
+
+        servicio.registrarResultado(7,
+                ResultadoGestoPago.rechazado("02", CatalogoError.PAGO_RECHAZADO, "Saldo insuficiente"), false);
+
+        ResumenOperacion resumen = resumenEnviado();
+        assertThat(resumen.estado()).isEqualTo(ResumenOperacion.Estado.RECHAZADO);
+        assertThat(resumen.motivo()).isEqualTo("Saldo insuficiente");
+        assertThat(resumen.destinoEnmascarado()).isEqualTo("****2345").doesNotContain("ABC1");
+        assertThat(resumen.saldoActual()).isEqualByComparingTo("2000.00");   // ya con el saldo devuelto
+        assertThat(resumen.folio()).isNull();
+    }
+
+    @Test
+    void registrarResultado_indeterminado_avisaQueQuedoPendienteSoloLaPrimeraVez() {
+        Pago pago = pagoEnCurso(Pago.ESTATUS_PENDIENTE);
+        when(pagoRepository.buscarParaActualizar(7)).thenReturn(Optional.of(pago));
+        when(pagoRepository.save(pago)).thenReturn(pago);
+        clienteExiste(true);
+        Cuenta cuenta = cuenta("1650.00");
+        when(cuentaRepository.findById(9)).thenReturn(Optional.of(cuenta));
+        when(productoRepository.findById(1)).thenReturn(Optional.of(luz()));
+
+        servicio.registrarResultado(7, ResultadoGestoPago.indeterminado("SIN_RESPUESTA"), false);
+        assertThat(resumenEnviado().estado()).isEqualTo(ResumenOperacion.Estado.PENDIENTE);
+
+        // Las consultas de conciliación que siguen sin resultado no repiten el correo
+        servicio.registrarResultado(7, ResultadoGestoPago.indeterminado("HTTP_500"), true);
+        verify(notificacionService, times(1)).notificarOperacion(any());
+    }
+
+    @Test
+    void registrarResultado_conciliacionAgotada_avisaQueQuedoEnRevision() {
+        Pago pago = pagoEnCurso(Pago.ESTATUS_POR_CONCILIAR);
+        pago.setIntentosConciliacion(2);
+        when(pagoRepository.buscarParaActualizar(7)).thenReturn(Optional.of(pago));
+        when(pagoRepository.save(pago)).thenReturn(pago);
+        clienteExiste(true);
+        when(cuentaRepository.findById(9)).thenReturn(Optional.of(cuenta("1650.00")));
+        when(productoRepository.findById(1)).thenReturn(Optional.of(luz()));
+
+        servicio.registrarResultado(7, ResultadoGestoPago.indeterminado("HTTP_500"), true);
+
+        assertThat(resumenEnviado().estado()).isEqualTo(ResumenOperacion.Estado.EN_REVISION);
+    }
+
+    @Test
+    void registrarResultado_siFallaLaPreparacionDelCorreo_elPagoSeGuardaDeTodosModos() {
+        Pago pago = pagoEnCurso(Pago.ESTATUS_PENDIENTE);
+        when(pagoRepository.buscarParaActualizar(7)).thenReturn(Optional.of(pago));
+        when(pagoRepository.save(pago)).thenReturn(pago);
+        when(clienteRepository.findById(5)).thenThrow(new IllegalStateException("BD caída"));
+
+        Pago resultado = servicio.registrarResultado(7, ResultadoGestoPago.exitoso("01", "FOL-1"), false);
+
+        assertThat(resultado.getEstatus()).isEqualTo(Pago.ESTATUS_EXITOSO);
+        verify(notificacionService, never()).notificarOperacion(any());
+    }
+
+    private ResumenOperacion resumenEnviado() {
+        ArgumentCaptor<ResumenOperacion> captor = ArgumentCaptor.forClass(ResumenOperacion.class);
+        verify(notificacionService, org.mockito.Mockito.atLeastOnce()).notificarOperacion(captor.capture());
+        return captor.getValue();
     }
 
     @Test
