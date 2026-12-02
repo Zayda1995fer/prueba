@@ -51,7 +51,7 @@ class Tema {
         style: FilledButton.styleFrom(
           backgroundColor: morado,
           foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(54),
+          minimumSize: const Size(88, 54),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
@@ -60,7 +60,7 @@ class Tema {
         style: OutlinedButton.styleFrom(
           foregroundColor: morado,
           side: const BorderSide(color: morado),
-          minimumSize: const Size.fromHeight(50),
+          minimumSize: const Size(88, 50),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         ),
       ),
