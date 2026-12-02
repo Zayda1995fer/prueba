@@ -56,7 +56,12 @@ class _OndaPintor extends CustomPainter {
 AppBar appBarMorada(String titulo, {List<Widget>? acciones}) => AppBar(
       title: Text(titulo),
       actions: acciones,
-      flexibleSpace: const DecoratedBox(decoration: BoxDecoration(gradient: Tema.degradado)),
+      // Si el degradado no se pintara, queda el morado sólido y el título blanco siempre se distingue
+      backgroundColor: Tema.morado,
+      foregroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      flexibleSpace: Container(decoration: const BoxDecoration(gradient: Tema.degradado)),
     );
 
 /// Cabecera morada con ondas, título y contenido (saldo, etc.). Se usa arriba de cada pantalla.

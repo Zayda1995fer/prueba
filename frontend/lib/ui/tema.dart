@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 /// Paleta e estilo de la app: morados con degradado, tarjetas redondeadas y ondas,
 /// inspirado en un diseño fintech moderno. Un solo lugar define los colores.
@@ -36,10 +37,17 @@ class Tema {
       scaffoldBackgroundColor: fondo,
       fontFamily: 'Roboto',
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
+        // Morado sólido (no transparente): Material 3 teñía la barra de gris claro y el título blanco no se leía
+        backgroundColor: morado,
         foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
+        titleTextStyle: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+        iconTheme: IconThemeData(color: Colors.white),
+        actionsIconTheme: IconThemeData(color: Colors.white),
+        systemOverlayStyle: SystemUiOverlayStyle.light,
       ),
       cardTheme: CardThemeData(
         margin: EdgeInsets.zero,
