@@ -206,6 +206,7 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
               isActive: _paso >= 0,
               content: Form(
                 key: _formularios[0],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 child: Column(children: [
                   _campo('nombre', 'Nombre', formato: [_soloLetras], validar: (v) => Validaciones.nombre(v, 'El nombre')),
                   _campo('segundoNombre', 'Segundo nombre (opcional)', formato: [_soloLetras], validar: (v) => Validaciones.nombre(v, 'El segundo nombre', obligatorio: false)),
@@ -281,11 +282,25 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
                   _campo('curp', 'CURP',
                       formato: [...mayusculas, LengthLimitingTextInputFormatter(18)],
                       mayusculas: TextCapitalization.characters,
-                      validar: Validaciones.curpValida),
+                      validar: (v) =>
+                          Validaciones.curpValida(v) ??
+                          Validaciones.curpCoherente(v,
+                              paterno: c('apellidoPaterno').text,
+                              materno: c('apellidoMaterno').text,
+                              nombre: c('nombre').text,
+                              fecha: _nacimiento,
+                              sexo: _sexo)),
                   _campo('rfc', 'RFC con homoclave',
                       formato: [...mayusculas, LengthLimitingTextInputFormatter(13)],
                       mayusculas: TextCapitalization.characters,
-                      validar: Validaciones.rfcValido),
+                      validar: (v) =>
+                          Validaciones.rfcValido(v) ??
+                          Validaciones.rfcCoherente(v,
+                              paterno: c('apellidoPaterno').text,
+                              materno: c('apellidoMaterno').text,
+                              nombre: c('nombre').text,
+                              fecha: _nacimiento,
+                              curp: c('curp').text)),
                 ]),
               ),
             ),
@@ -294,6 +309,7 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
               isActive: _paso >= 1,
               content: Form(
                 key: _formularios[1],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 child: Column(children: [
                   _campo('correo', 'Correo electrónico',
                       teclado: TextInputType.emailAddress,
@@ -335,6 +351,8 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
               isActive: _paso >= 2,
               content: Form(
                 key: _formularios[2],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                onChanged: () => setState(() {}),
                 child: Column(children: [
                   _campo('usuario', 'Usuario',
                       mayusculas: TextCapitalization.none,
@@ -350,6 +368,7 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
                         onPressed: () => setState(() => _ocultar = !_ocultar),
                       ),
                       validar: (v) => Validaciones.contrasena(v, usuario: c('usuario').text)),
+                  _Requisitos(Validaciones.requisitosContrasena(c('contrasena').text, usuario: c('usuario').text)),
                   _campo('confirmar', 'Confirma la contraseña',
                       oculto: _ocultar,
                       mayusculas: TextCapitalization.none,
@@ -360,6 +379,34 @@ class _RegistroPantallaState extends State<RegistroPantalla> {
           ],
         ),
         ),
+      ),
+    );
+  }
+}
+
+/// Requisitos de la contraseña que se van marcando mientras se escribe.
+class _Requisitos extends StatelessWidget {
+  const _Requisitos(this.items);
+  final List<({String texto, bool cumple})> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final r in items)
+            Row(children: [
+              Icon(r.cumple ? Icons.check_circle : Icons.radio_button_unchecked,
+                  size: 16, color: r.cumple ? Colors.green.shade700 : Colors.grey),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(r.texto,
+                    style: TextStyle(fontSize: 12, color: r.cumple ? Colors.green.shade800 : Colors.black54)),
+              ),
+            ]),
+        ],
       ),
     );
   }

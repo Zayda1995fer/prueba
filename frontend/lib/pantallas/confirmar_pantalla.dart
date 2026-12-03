@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/api_excepcion.dart';
 import '../core/formato.dart';
+import '../core/validaciones.dart';
 import '../estado/sesion_estado.dart';
 import '../modelos/modelos.dart';
 import '../servicios/servicios_api.dart';
@@ -215,7 +216,8 @@ class _ConfirmarPantallaState extends State<ConfirmarPantalla> {
                       if (_cuenta != null && !saldoSuficiente)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child: Text('Saldo insuficiente para este pago',
+                          child: Text(
+                              'Saldo insuficiente: tienes ${Formato.moneda(_cuenta!.saldo)} y necesitas ${Formato.moneda(total)}',
                               style: TextStyle(color: Theme.of(context).colorScheme.error)),
                         ),
                       const SizedBox(height: 20),
@@ -227,7 +229,13 @@ class _ConfirmarPantallaState extends State<ConfirmarPantalla> {
                             controller: _codigo,
                             keyboardType: TextInputType.number,
                             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-                            decoration: const InputDecoration(labelText: 'Código de 6 dígitos'),
+                            decoration: InputDecoration(
+                              labelText: 'Código de 6 dígitos',
+                              // Aviso en vivo: aparece en cuanto empieza a escribir y se quita al completar 6 dígitos
+                              errorText: (_codigo.text.isNotEmpty && !Validaciones.codigo2fa.hasMatch(_codigo.text))
+                                  ? 'Faltan ${6 - _codigo.text.length} dígitos del código'
+                                  : null,
+                            ),
                             onChanged: (_) => setState(() {}),
                           ),
                         ),

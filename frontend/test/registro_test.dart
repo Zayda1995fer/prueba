@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestopago_app/core/api_cliente.dart';
+import 'package:gestopago_app/core/validaciones.dart';
 import 'package:gestopago_app/estado/sesion_estado.dart';
 import 'package:gestopago_app/pantallas/registro_pantalla.dart';
 import 'package:gestopago_app/ui/tema.dart';
@@ -36,8 +37,10 @@ void main() {
     await escribir(tester, 'Segundo nombre (opcional)', 'Fernanda');
     await escribir(tester, 'Apellido paterno', 'Vargas');
     await escribir(tester, 'Apellido materno', 'Vargas');
-    await escribir(tester, 'CURP', 'VAVZ050624MGTRRYA0');
-    await escribir(tester, 'RFC con homoclave', 'VAVZ0506244M2');
+    // El calendario propone el 1 de enero de hace 20 años; la CURP y el RFC deben llevar esa misma fecha
+    final fecha = Validaciones.fechaEsperada(DateTime(DateTime.now().year - 20));
+    await escribir(tester, 'CURP', 'VAVZ${fecha}HGTRRYA0');
+    await escribir(tester, 'RFC con homoclave', 'VAVZ${fecha}4M2');
 
     // Fecha de nacimiento: se acepta la fecha que propone el calendario
     await tester.tap(find.text('Fecha de nacimiento'));
@@ -68,4 +71,61 @@ void main() {
     expect(paso(tester), 0);
     expect(find.text('La CURP debe tener 18 caracteres'), findsOneWidget);
   });
+
+  testWidgets('los errores aparecen mientras se escribe, sin presionar Siguiente', (tester) async {
+    await abrir(tester);
+
+    await escribir(tester, 'CURP', 'ABC');
+    await tester.pump();
+    expect(find.text('La CURP debe tener 18 caracteres'), findsOneWidget);
+
+    // Un nombre con una sola letra se marca de inmediato
+    await escribir(tester, 'Nombre', 'Z');
+    await tester.pump();
+    expect(find.textContaining('entre 2 y 40'), findsOneWidget);
+  });
+
+  testWidgets('la CURP que no coincide con el nombre se marca en vivo', (tester) async {
+    await abrir(tester);
+
+    await escribir(tester, 'Nombre', 'Zayda');
+    await escribir(tester, 'Apellido paterno', 'Vargas');
+    await escribir(tester, 'Apellido materno', 'Vargas');
+    await escribir(tester, 'CURP', 'XXXX050624MGTRRYA0');
+    await tester.pump();
+
+    expect(find.textContaining('Las 4 primeras letras deben ser VAVZ'), findsOneWidget);
+  });
+
+  test('los requisitos de la contraseña se marcan conforme se cumplen', () {
+    int cumplidos(String v, {String? usuario}) =>
+        Validaciones.requisitosContrasena(v, usuario: usuario).where((r) => r.cumple).length;
+
+    expect(cumplidos(''), 0);
+    expect(cumplidos('abc'), 1);                           // solo minúscula
+    expect(cumplidos('Zorro7ando!'), 6);                   // todos
+    expect(cumplidos('Zorro7ando!', usuario: 'zorro'), 5); // contiene el usuario
+  });
+
+  test('la CURP y el RFC se comparan con nombre, fecha y sexo igual que en el backend', () {
+    final fecha = DateTime(2005, 6, 24);
+    String? curp(String v, {String sexo = 'M'}) => Validaciones.curpCoherente(v,
+        paterno: 'Vargas', materno: 'Vargas', nombre: 'Zayda', fecha: fecha, sexo: sexo);
+
+    expect(Validaciones.letrasEsperadas('Vargas', 'Vargas', 'Zayda'), 'VAVZ');
+    expect(Validaciones.letrasEsperadas('Ñandú', null, 'Ángel'), 'NAXA');
+    expect(curp('VAVZ050624MGTRRYA0'), isNull);
+    expect(curp('VAVZ050625MGTRRYA0'), contains('050624'));
+    expect(curp('VAVZ050624HGTRRYA0'), contains('sexo'));
+    expect(curp('VAVZ050624HGTRRYA0', sexo: 'H'), isNull);
+    // Sin fecha ni nombres todavía no se marca nada
+    expect(Validaciones.curpCoherente('ZZZZ050624MGTRRYA0'), isNull);
+
+    String? rfc(String v) => Validaciones.rfcCoherente(v,
+        paterno: 'Vargas', materno: 'Vargas', nombre: 'Zayda', fecha: fecha, curp: 'VAVZ050624MGTRRYA0');
+    expect(rfc('VAVZ0506244M2'), isNull);
+    expect(rfc('VAVZ0506254M2'), contains('050624'));
+    expect(rfc('XAVZ0506244M2'), contains('VAVZ'));
+  });
 }
+

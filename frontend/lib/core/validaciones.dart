@@ -70,6 +70,73 @@ class Validaciones {
     return null;
   }
 
+  // ---------------- Coherencia CURP/RFC con los datos (CurpRfcValidator del backend) ----------------
+
+  static const _acentos = {
+    'Á': 'A', 'É': 'E', 'Í': 'I', 'Ó': 'O', 'Ú': 'U', 'Ü': 'U', 'Ñ': 'N',
+  };
+
+  static String _soloLetras(String? texto) {
+    final buffer = StringBuffer();
+    for (final letra in (texto ?? '').trim().toUpperCase().split('')) {
+      final sinAcento = _acentos[letra] ?? letra;
+      if (RegExp('[A-Z]').hasMatch(sinAcento)) buffer.write(sinAcento);
+    }
+    return buffer.toString();
+  }
+
+  static String _primeraLetra(String? texto) {
+    final limpio = _soloLetras(texto);
+    return limpio.isEmpty ? 'X' : limpio[0];
+  }
+
+  static String _primeraVocalInterna(String? texto) {
+    final limpio = _soloLetras(texto);
+    for (var i = 1; i < limpio.length; i++) {
+      if ('AEIOU'.contains(limpio[i])) return limpio[i];
+    }
+    return 'X';
+  }
+
+  /// Las 4 letras con que empiezan la CURP y el RFC: paterno, vocal interna del paterno, materno y nombre.
+  static String letrasEsperadas(String? paterno, String? materno, String? nombre) =>
+      _primeraLetra(paterno) + _primeraVocalInterna(paterno) + _primeraLetra(materno) + _primeraLetra(nombre);
+
+  static String fechaEsperada(DateTime f) =>
+      '${(f.year % 100).toString().padLeft(2, '0')}${f.month.toString().padLeft(2, '0')}${f.day.toString().padLeft(2, '0')}';
+
+  /// Revisa que la CURP corresponda a lo que la persona escribió. Si aún faltan datos no marca error.
+  static String? curpCoherente(String? curp, {String? paterno, String? materno, String? nombre, DateTime? fecha, String? sexo}) {
+    final t = (curp ?? '').trim().toUpperCase();
+    final sinNombres = _soloLetras(paterno).isEmpty || _soloLetras(nombre).isEmpty;
+    if (t.length >= 4 && !sinNombres && t.substring(0, 4) != letrasEsperadas(paterno, materno, nombre)) {
+      return 'Las 4 primeras letras deben ser ${letrasEsperadas(paterno, materno, nombre)} según tu nombre y apellidos';
+    }
+    if (t.length >= 10 && fecha != null && t.substring(4, 10) != fechaEsperada(fecha)) {
+      return 'La fecha en la CURP debe ser ${fechaEsperada(fecha)} (año, mes y día de nacimiento)';
+    }
+    if (t.length >= 11 && sexo != null && t[10] != sexo) {
+      return 'La letra ${t[10]} de la CURP no coincide con el sexo elegido ($sexo)';
+    }
+    return null;
+  }
+
+  static String? rfcCoherente(String? rfc, {String? paterno, String? materno, String? nombre, DateTime? fecha, String? curp}) {
+    final t = (rfc ?? '').trim().toUpperCase();
+    final c = (curp ?? '').trim().toUpperCase();
+    final sinNombres = _soloLetras(paterno).isEmpty || _soloLetras(nombre).isEmpty;
+    if (t.length >= 4 && !sinNombres && t.substring(0, 4) != letrasEsperadas(paterno, materno, nombre)) {
+      return 'Las 4 primeras letras deben ser ${letrasEsperadas(paterno, materno, nombre)} según tu nombre y apellidos';
+    }
+    if (t.length >= 10 && fecha != null && t.substring(4, 10) != fechaEsperada(fecha)) {
+      return 'La fecha en el RFC debe ser ${fechaEsperada(fecha)} (año, mes y día de nacimiento)';
+    }
+    if (t.length >= 10 && c.length >= 10 && (t.substring(0, 4) != c.substring(0, 4) || t.substring(4, 10) != c.substring(4, 10))) {
+      return 'El RFC y la CURP no coinciden en letras o fecha';
+    }
+    return null;
+  }
+
   // ---------------- Correo ----------------
 
   static String? correoValido(String? v) {
@@ -113,6 +180,11 @@ class Validaciones {
     return null;
   }
 
+  static bool _esComun(String t) {
+    final soloLetras = t.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
+    return _comunes.contains(t.toLowerCase()) || (soloLetras.isNotEmpty && _comunes.contains(soloLetras));
+  }
+
   /// Mismas reglas que ContrasenaSeguraValidator; además no debe contener el usuario (como el backend al registrar).
   static String? contrasena(String? v, {String? usuario}) {
     final t = v ?? '';
@@ -124,14 +196,26 @@ class Validaciones {
     if (!t.contains(RegExp('[a-záéíóúñ]'))) return 'Debe incluir al menos una letra minúscula';
     if (!t.contains(RegExp('[0-9]'))) return 'Debe incluir al menos un número';
     if (!t.contains(RegExp(r'[^A-Za-z0-9]'))) return 'Debe incluir al menos un carácter especial (! # % & * . _ -)';
-    final soloLetras = t.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
-    if (_comunes.contains(t.toLowerCase()) || (soloLetras.isNotEmpty && _comunes.contains(soloLetras))) {
+    if (_esComun(t)) {
       return 'La contraseña es demasiado común, elige una menos predecible';
     }
     if (usuario != null && usuario.trim().length >= 3 && t.toLowerCase().contains(usuario.trim().toLowerCase())) {
       return 'La contraseña no puede contener el nombre de usuario';
     }
     return null;
+  }
+
+  /// Lista de requisitos para mostrarla en vivo mientras se escribe la contraseña.
+  static List<({String texto, bool cumple})> requisitosContrasena(String? v, {String? usuario}) {
+    final t = v ?? '';
+    return [
+      (texto: 'Entre 8 y 72 caracteres, sin espacios', cumple: t.length >= 8 && t.length <= 72 && !t.contains(' ')),
+      (texto: 'Una letra mayúscula', cumple: t.contains(RegExp('[A-ZÁÉÍÓÚÑ]'))),
+      (texto: 'Una letra minúscula', cumple: t.contains(RegExp('[a-záéíóúñ]'))),
+      (texto: 'Un número', cumple: t.contains(RegExp('[0-9]'))),
+      (texto: 'Un símbolo (! # % & * . _ -)', cumple: t.contains(RegExp(r'[^A-Za-z0-9]'))),
+      (texto: 'No es común ni contiene tu usuario', cumple: t.isNotEmpty && !_esComun(t) && (usuario == null || usuario.trim().length < 3 || !t.toLowerCase().contains(usuario.trim().toLowerCase()))),
+    ];
   }
 
   // ---------------- Domicilio ----------------

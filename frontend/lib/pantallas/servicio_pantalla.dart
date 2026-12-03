@@ -76,6 +76,7 @@ class _ServicioPantallaState extends State<ServicioPantalla> {
     if (!_montoLibre) return null;
     final monto = double.tryParse((v ?? '').trim());
     if (monto == null || monto <= 0) return 'Escribe el monto a pagar';
+    if (!RegExp(r'^\d{1,7}(\.\d{1,2})?$').hasMatch((v ?? '').trim())) return 'Máximo 2 decimales';
     if (monto < _producto.montoMinimo || monto > _producto.montoMaximo) {
       return 'El monto debe estar entre ${Formato.moneda(_producto.montoMinimo)} y ${Formato.moneda(_producto.montoMaximo)}';
     }
@@ -135,6 +136,7 @@ class _ServicioPantallaState extends State<ServicioPantalla> {
         child: ContenidoCentrado(
         child: Form(
           key: _formulario,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: ListView(padding: const EdgeInsets.all(16), children: [
             Tarjeta(
               child: Row(children: [

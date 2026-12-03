@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,8 +77,10 @@ void main() {
     await escribir(tester, 'Nombre', 'Zayda');
     await escribir(tester, 'Apellido paterno', 'Vargas');
     await escribir(tester, 'Apellido materno', 'Vargas');
-    await escribir(tester, 'CURP', 'VAVZ050624MGTRRYA0');
-    await escribir(tester, 'RFC con homoclave', 'VAVZ0506244M2');
+    // El calendario propone el 1 de enero de hace 20 años; la CURP y el RFC deben llevar esa fecha
+    final fecha = '${((DateTime.now().year - 20) % 100).toString().padLeft(2, '0')}0101';
+    await escribir(tester, 'CURP', 'VAVZ${fecha}HGTRRYA0');
+    await escribir(tester, 'RFC con homoclave', 'VAVZ${fecha}4M2');
     await tester.tap(find.text('Fecha de nacimiento'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
@@ -142,3 +144,4 @@ void main() {
     expect(find.byType(RegistroPantalla), findsNothing);
   });
 }
+
