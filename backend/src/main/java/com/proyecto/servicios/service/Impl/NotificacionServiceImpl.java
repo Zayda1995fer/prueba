@@ -3,6 +3,7 @@ package com.proyecto.servicios.service.Impl;
 import com.proyecto.servicios.model.notificacion.ResumenOperacion;
 import com.proyecto.servicios.service.EnviadorCorreo;
 import com.proyecto.servicios.service.NotificacionService;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,6 +53,23 @@ public class NotificacionServiceImpl implements NotificacionService {
         this.ejecutor = ejecutor;
     }
 
+    /** Deja en los registros si el correo está listo; así se ve por qué no llega sin tener que adivinar. */
+    @PostConstruct
+    void registrarEstado() {
+        if (!activo) {
+            log.warn("Correo DESACTIVADO: pon NOTIFICACIONES_ACTIVO=true para que lleguen los avisos y los códigos 2FA");
+        } else if (remitente == null || remitente.isBlank()) {
+            log.warn("Correo activado pero SIN remitente: falta MAIL_REMITENTE (debe estar verificado en Brevo)");
+        } else {
+            log.info("Correo ACTIVADO con remitente configurado");
+        }
+    }
+
+    /** Motivo seguro para el registro: los mensajes propios (p. ej. "Brevo respondió HTTP 401") no traen datos personales. */
+    private static String motivo(Exception e) {
+        return e instanceof IllegalStateException && e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+    }
+
     // ------------------------------------------------------------------
     // Operación de pago (exitosa, rechazada o pendiente)
     // ------------------------------------------------------------------
@@ -72,8 +90,7 @@ public class NotificacionServiceImpl implements NotificacionService {
                         asunto(r), texto(r), html(r));
                 log.info("Aviso de operación enviado, estado={}", r.estado());
             } catch (Exception e) {
-                // Solo el tipo de error: el mensaje de la excepción podría traer datos del correo
-                log.error("No fue posible enviar el aviso de la operación ({})", e.getClass().getSimpleName());
+                log.error("No fue posible enviar el aviso de la operación ({})", motivo(e));
             }
         });
     }
@@ -209,7 +226,7 @@ public class NotificacionServiceImpl implements NotificacionService {
             log.info("Código 2FA enviado por correo");
             return true;
         } catch (Exception e) {
-            log.error("No fue posible enviar el código 2FA ({})", e.getClass().getSimpleName());
+            log.error("No fue posible enviar el código 2FA ({})", motivo(e));
             return false;
         }
     }

@@ -115,4 +115,12 @@ class EnviadorCorreoImplTest {
         verify(mailSender).send(mensaje);
         assertThat(cuerpoRecibido.get()).isNull();   // no se llamó a Brevo
     }
+
+    @Test
+    void alArrancar_avisaQueTransporteUsaSinLanzarExcepcion() {
+        org.assertj.core.api.Assertions.assertThatCode(enviador::registrarTransporte).doesNotThrowAnyException();
+
+        ReflectionTestUtils.setField(enviador, "brevoApiKey", "LLAVE");
+        org.assertj.core.api.Assertions.assertThatCode(enviador::registrarTransporte).doesNotThrowAnyException();
+    }
 }

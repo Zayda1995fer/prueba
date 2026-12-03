@@ -169,4 +169,24 @@ class NotificacionServiceImplTest {
         ReflectionTestUtils.setField(servicio, "activo", false);
         assertThat(servicio.enviarCodigo2fa("c@c.com", "Ana", "123456", 5)).isFalse();
     }
+
+    @Test
+    void alArrancar_registraElEstadoDelCorreoSinLanzarExcepcion() {
+        assertThatCode(servicio::registrarEstado).doesNotThrowAnyException();   // activado con remitente
+
+        ReflectionTestUtils.setField(servicio, "remitente", "");
+        assertThatCode(servicio::registrarEstado).doesNotThrowAnyException();   // activado sin remitente
+
+        ReflectionTestUtils.setField(servicio, "activo", false);
+        assertThatCode(servicio::registrarEstado).doesNotThrowAnyException();   // desactivado
+    }
+
+    @Test
+    void siBrevoRechazaLaLlave_elAvisoNoRompeElPagoNiElCodigo2fa() {
+        doThrow(new IllegalStateException("Brevo respondió HTTP 401")).when(enviador)
+                .enviar(any(), any(), any(), any(), any(), any(), any());
+
+        assertThatCode(() -> servicio.notificarOperacion(resumen(Estado.EXITOSO, null))).doesNotThrowAnyException();
+        assertThat(servicio.enviarCodigo2fa("c@c.com", "Ana", "123456", 5)).isFalse();
+    }
 }

@@ -3,6 +3,7 @@ package com.proyecto.servicios.service.Impl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.proyecto.servicios.service.EnviadorCorreo;
+import jakarta.annotation.PostConstruct;
 import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,6 +41,15 @@ public class EnviadorCorreoImpl implements EnviadorCorreo {
 
     public EnviadorCorreoImpl(JavaMailSender mailSender) {
         this.mailSender = mailSender;
+    }
+
+    @PostConstruct
+    void registrarTransporte() {
+        if (brevoApiKey != null && !brevoApiKey.isBlank()) {
+            log.info("Correo: se enviará por la API HTTPS de Brevo");
+        } else {
+            log.warn("Correo: falta BREVO_API_KEY; se usaría SMTP, que Render gratis bloquea. Configura BREVO_API_KEY");
+        }
     }
 
     @Override
